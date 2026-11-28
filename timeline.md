@@ -1,0 +1,8 @@
+# Timeline — MA-XRF Mosaic Builder (append-only)
+
+- 2026-11-28 — User approved orthogonal 90-degree/flip transforms, equal pixel pitch, count-conserving energy harmonization with same D; four-stage UX and four output formats.
+- 2026-11-28 — Customized generic DHLab app template to xrf_mosaic; removed inherited mandatory JAX and 5/7 layout assumptions.
+- 2026-11-28 — Implemented small-cube NumPy reference and synthetic tests, local filename discovery and disabled-action Dash UI skeleton. `28 passed, 1 skipped` (optional Dash unavailable). Real file/network/UI integration not tested.
+- 2026-11-28 — M1 delivered: four-format `load_cube` readers (vendored, budget-checked) + secure WebDAV client (mocked-HTTP T13/T14). M2 core delivered: reference-point calibration (`fit_calibration`, grid-fitting helpers, line windows).
+- 2026-11-28 — M3 delivered as bounded reference engine: `merge_tiles` with exact orthogonal transforms, coverage-aware masked mean, order independence, explicit 1 GiB working-data cap (chunked large-file writer deferred). M4 delivered: four-stage Dash app with pure `logic.py`, canvas pointer-drag (integer-pixel commit), nudge/rotate/flip, PNG previews, server-side sessions (T20 credentials). Browser E2E green on 2-tile and 8-tile sessions incl. drag, nudge and export with independent read-back.
+- 2026-11-28 — M5 delivered: four-format export through `xrfraw.write_dataset` with provenance metadata (all formats round-trip tested), self-contained `example.ipynb`, README rewritten. xrfraw dependency moved to 0.1.5 (public symmetric read/write API); `spectrum_series` blocks fixed to int64 (crash on calibrated tiles). Final state: 85 passed; M0–M5 complete; deployment left to operator.

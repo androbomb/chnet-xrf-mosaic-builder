@@ -1,0 +1,438 @@
+"""Pure callback logic for the four UI stages (M4/M5).
+
+Each function takes the current :class:`~xrf_mosaic.ui.session.Session` plus
+plain form values, mutates only that session, and returns a JSON-safe
+``{"status": "ok"|"error", ...}`` payload. The Dash layer is a thin wrapper;
+these functions are the unit-tested surface (T19/T20) — no browser needed.
+
+Client-facing payloads never contain credentials (asserted by tests).
+"""
+from __future__ import annotations
+
+import dataclasses
+import hashlib
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+import numpy as np
+
+from .. import __version__
+from ..data import MAX_CUBE_BYTES, discover_local, load_cube, to_tile
+from ..data.webdav import fetch_file, list_directory
+from ..processing import merge_tiles
+from ..processing.calibration import (fit_calibration, fit_energy_grid,
+                                      parse_decimal)
+
+GRID_WARNING_KEV = 1e-3
+CASCADE_STEP = 24          # initial visual cascade, NOT registration
+HASH_CHUNK = 1 << 20
+
+
+def _ok(**kw) -> dict:
+    return {"status": "ok", **kw}
+
+
+def _err(message: str) -> dict:
+    return {"status": "error", "error": str(message)}
+
+
+def _reset_after_fetch(sess) -> None:
+    sess.cubes, sess.cube_names, sess.cube_errors = [], [], {}
+    sess.cal, sess.transforms = {}, {}
+    sess.tiles, sess.align_ready, sess.export_status, sess.window = None, False, None, None
+
+
+# ---------------------------------------------------------------------------
+# Stage 1: data access
+# ---------------------------------------------------------------------------
+
+def fetch_listing(sess, local_dir, webdav_url, webdav_user, webdav_pass,
+                  allow_http: bool = False, session=None) -> dict:
+    """List eligible files from exactly one source; store credentials only
+    here (server-side session), never in the returned payload."""
+    local = (local_dir or "").strip()
+    dav = (webdav_url or "").strip()
+    if bool(local) == bool(dav):
+        return _err("Specify exactly one data source: a local directory or a WebDAV URL.")
+    _reset_after_fetch(sess)
+    sess.allow_http = bool(allow_http)
+    try:
+        if local:
+            sess.local_directory = local
+            sess.webdav_url = sess.webdav_username = sess.webdav_password = None
+            paths = discover_local(local)
+            entries = [{"name": p.name, "href": None, "size": p.stat().st_size} for p in paths]
+        else:
+            sess.webdav_url = dav
+            sess.webdav_username = (webdav_user or "").strip() or None
+            sess.webdav_password = (webdav_pass or "").strip() or None
+            sess.local_directory = None
+            raw = list_directory(dav, username=sess.webdav_username,
+                                 password=sess.webdav_password, session=session,
+                                 allow_http=sess.allow_http)
+            entries = [{"name": e.name, "href": e.href, "size": e.size} for e in raw
+                       if not e.is_directory]
+    except Exception as exc:  # surfaced as an actionable alert
+        sess.fetch_status, sess.fetch_error = "error", str(exc)
+        return _err(f"{type(exc).__name__}: {exc}")
+    if not entries:
+        sess.fetch_status, sess.fetch_error = "error", "No supported files found"
+        return _err("No supported files found in that location.")
+    sess.entries, sess.fetch_status, sess.fetch_error = entries, "ok", None
+    return _ok(entries=[{"name": e["name"], "size": e["size"]} for e in entries])
+
+
+# ---------------------------------------------------------------------------
+# Stage 2: open selected data
+# ---------------------------------------------------------------------------
+
+def open_selected(sess, selected: list[str], tmp_root: str | None = None,
+                  session=None) -> dict:
+    """Load the selected cubes. Per-file errors are reported, never dropped
+    silently (ui_spec: file-specific alert)."""
+    if not sess.entries:
+        return _err("Fetch data first.")
+    if not selected:
+        return _err("Select at least one file.")
+    by_name = {e["name"]: e for e in sess.entries}
+    base = Path(tmp_root) if tmp_root else Path(tempfile.gettempdir()) / "xrf_mosaic" / sess.id
+    cubes, names, errors = [], [], {}
+    for name in selected:
+        entry = by_name.get(name)
+        if entry is None:
+            errors[name] = "Not in the fetched listing (re-fetch data)."
+            continue
+        try:
+            if entry["href"]:
+                dest = base / name.replace("/", "_")
+                if not dest.exists():
+                    fetch_file(entry["href"], dest, username=sess.webdav_username,
+                               password=sess.webdav_password, session=session,
+                               allow_http=sess.allow_http)
+                cube = load_cube(dest)
+            else:
+                cube = load_cube(Path(sess.local_directory) / name)
+        except Exception as exc:
+            errors[name] = f"{type(exc).__name__}: {exc}"
+            continue
+        cubes.append(cube)
+        names.append(name)
+    if not cubes:
+        return _err("None of the selected files could be opened:\n" +
+                    "\n".join(f"- {n}: {e}" for n, e in errors.items()))
+    sess.cubes, sess.cube_names, sess.cube_errors = cubes, names, errors
+    sess.cal = {i: {"m": c.calibration_m, "q": c.calibration_q,
+                    "provenance": "metadata" if c.calibration_m is not None else "none",
+                    "residual": None, "n_points": None}
+                for i, c in enumerate(cubes)}
+    sess.tiles, sess.align_ready, sess.export_status = None, False, None
+    return _ok(loaded=[{"name": n, "shape": list(c.array.shape),
+                        "calibrated": c.calibration_m is not None,
+                        "has_mask": c.mask is not None}
+                       for n, c in zip(names, cubes)],
+               errors=errors)
+
+
+# ---------------------------------------------------------------------------
+# Stage 3: calibration
+# ---------------------------------------------------------------------------
+
+def _grid_warning(cube) -> str | None:
+    """Non-uniform energy grid => a linear m/q is an approximation: warn with
+    the max deviation from the fitted line (ui_spec: non-linear grid warning)."""
+    if cube.energy is None:
+        return None
+    _, _, residual = fit_energy_grid(cube.energy)
+    if residual > GRID_WARNING_KEV:
+        return (f"Stored energy grid is not uniform (max deviation "
+                f"{residual:.3g} keV from a linear fit).")
+    return None
+
+
+def tile_state(sess, i: int) -> dict:
+    """Full calibration state of one tile for the stage-3 row."""
+    if i < 0 or i >= len(sess.cubes):
+        return _err(f"Tile index {i} out of range")
+    cube = sess.cubes[i]
+    cal = sess.cal[i]
+    return _ok(name=sess.cube_names[i], shape=list(cube.array.shape),
+               depth=cube.array.shape[-1],
+               m=cal["m"], q=cal["q"], provenance=cal["provenance"],
+               residual=cal["residual"], n_points=cal["n_points"],
+               calibrated=cal["m"] is not None and cal["q"] is not None,
+               has_mask=cube.mask is not None,
+               grid_warning=_grid_warning(cube),
+               metadata_m=cube.calibration_m, metadata_q=cube.calibration_q)
+
+
+def _txt(v) -> str:
+    return "" if v is None else str(v).strip()
+
+
+def apply_calibration(sess, i: int, m_text, q_text, ref_pairs: list[tuple]) -> dict:
+    """Apply a manual m/q or a fit from (channel, energy) reference points.
+
+    ref_pairs: list of (channel, energy) values (str or number from the
+    inputs); >=2 valid pairs -> fit (2-point exact, >=3 OLS with residuals).
+    Manual values win only when no valid reference pairs are given. The
+    result is stored in the session.
+    """
+    if i < 0 or i >= len(sess.cubes):
+        return _err(f"Tile index {i} out of range")
+    cube = sess.cubes[i]
+    valid = [(c, e) for c, e in ref_pairs if _txt(c) != "" and _txt(e) != ""]
+    if len(valid) >= 2:
+        try:
+            fit = fit_calibration(valid, n_channels=cube.array.shape[-1])
+        except ValueError as exc:
+            return _err(f"Reference fit: {exc}")
+        m, q, prov, resid, n = fit.m, fit.q, "fit", fit.max_abs_residual, fit.n_points
+    elif valid:
+        return _err("Add at least two reference points (or fill m and q directly).")
+    else:
+        try:
+            m, q = parse_decimal(m_text), parse_decimal(q_text)
+        except ValueError as exc:
+            return _err(f"m/q: {exc}")
+        if m <= 0:
+            return _err("Calibration requires m > 0.")
+        prov, resid, n = "manual", None, None
+    sess.cal[i] = {"m": m, "q": q, "provenance": prov, "residual": resid, "n_points": n}
+    return _ok(m=m, q=q, provenance=prov, residual=resid, n_points=n,
+               calibrated=True, **({"max_abs_residual_keV": resid} if resid is not None else {}))
+
+
+def all_calibrated(sess) -> bool:
+    return bool(sess.cubes) and all(
+        c["m"] is not None and c["q"] is not None for c in sess.cal.values())
+
+
+def _pitch(axis: np.ndarray | None) -> float | None:
+    a = np.asarray(axis, dtype=np.float64) if axis is not None else None
+    if a is None or a.size < 2 or not np.all(np.diff(a) > 0):
+        return None
+    return float(np.median(np.diff(a)))
+
+
+def begin_alignment(sess) -> dict:
+    """Gate to stage 4: all calibrated + consistent pixel pitch (MVP).
+
+    No auto-registration (DEFER decision): tiles start in a visual cascade;
+    the user drags them to the final geometry.
+    """
+    if not all_calibrated(sess):
+        return _err("All tiles need a valid m/q calibration before aligning.")
+    depths = {c.array.shape[-1] for c in sess.cubes}
+    if len(depths) != 1:
+        return _err(f"All cubes must have the same channel depth D, got {sorted(depths)}.")
+    known = []
+    for i, c in enumerate(sess.cubes):
+        px, py = _pitch(c.x_axis), _pitch(c.y_axis)
+        if px is None and py is None:
+            continue
+        if px is not None and py is not None and not np.isclose(px, py, rtol=1e-3, atol=1e-9):
+            return _err(f"{sess.cube_names[i]}: x and y pixel pitches differ "
+                        f"({px:.6g} vs {py:.6g}); square pixels are required (MVP).")
+        known.append((i, px if px is not None else py))
+    note = ("No spatial axes in the files: assuming identical pixel pitch "
+            "(documented assumption).")
+    if len(known) >= 2:
+        pitches = [p for _, p in known]
+        ref = pitches[0]
+        if not all(np.isclose(p, ref, rtol=1e-3, atol=1e-9) for p in pitches[1:]):
+            return _err("Tiles have inconsistent pixel pitches "
+                        f"({[f'{p:.6g}' for p in pitches]}); equal pitch is required (MVP).")
+        note = f"Equal pixel pitch verified from spatial axes: {ref:.6g}."
+    tiles = []
+    for i, c in enumerate(sess.cubes):
+        eff = dataclasses.replace(c, calibration_m=sess.cal[i]["m"],
+                                  calibration_q=sess.cal[i]["q"])
+        tile = to_tile(eff, x=i * CASCADE_STEP, y=i * CASCADE_STEP)
+        tiles.append(tile)
+        sess.transforms[i] = {"x": i * CASCADE_STEP, "y": i * CASCADE_STEP, "rot90": 0,
+                              "flip_x": False, "flip_y": False,
+                              "visible": True, "opacity": 1.0}
+    sess.tiles = tiles
+    sess.align_ready = True
+    return _ok(pitch_note=note,
+               tiles=[{"i": i, "name": sess.cube_names[i],
+                       "w": t.counts.shape[1], "h": t.counts.shape[0]}
+                      for i, t in enumerate(tiles)])
+
+
+# ---------------------------------------------------------------------------
+# Stage 4: alignment state + export
+# ---------------------------------------------------------------------------
+
+_TRANSFORM_KEYS = {"x": int, "y": int, "rot90": int,
+                   "flip_x": bool, "flip_y": bool,
+                   "visible": bool, "opacity": float}
+
+
+def set_transform(sess, i: int, patch: dict) -> dict:
+    """Apply a partial transform (drag release, nudge, rotate, flip, ...)."""
+    if not sess.align_ready or i not in sess.transforms:
+        return _err("Alignment is not active (stage 3 -> Align maps first).")
+    cur = sess.transforms[i]
+    for key, cast in _TRANSFORM_KEYS.items():
+        if key not in patch or patch[key] is None:
+            continue
+        try:
+            value = cast(patch[key])
+        except (TypeError, ValueError):
+            return _err(f"Transform field {key!r} has a bad value: {patch[key]!r}")
+        if key in ("x", "y") and isinstance(value, float) and not value.is_integer():
+            return _err(f"Offset {key} must be an integer pixel (snap).")
+        if key == "rot90":
+            value %= 4
+        if key == "opacity" and not (0.0 <= value <= 1.0):
+            return _err("Opacity must be in [0, 1].")
+        cur[key] = value
+    return _ok(transform=dict(cur))
+
+
+def set_window(sess, line_name: str | None, e_kev: float | None, width_kev: float | None) -> dict:
+    if line_name:
+        sess.window = (line_name, float(e_kev), float(width_kev))
+        sess.window_ver += 1
+    else:
+        sess.window = None
+        sess.window_ver += 1
+    return _ok(window=[line_name, e_kev, width_kev] if line_name else None,
+               window_ver=sess.window_ver)
+
+
+def _sha256(path: Path) -> str | None:
+    try:
+        h = hashlib.sha256()
+        with open(path, "rb") as f:
+            for chunk in iter(lambda: f.read(HASH_CHUNK), b""):
+                h.update(chunk)
+        return h.hexdigest()
+    except OSError:
+        return None
+
+
+def generate_mosaic(sess, fmt: str, out_path: str) -> dict:
+    """Preflight -> merge -> atomic write -> read-back verification (T22 core)."""
+    if not sess.align_ready or not sess.tiles:
+        return _err("Align the tiles first (stage 3 -> Align maps).")
+    if fmt not in ("ome", "npz", "h5", "fits"):
+        return _err(f"Unknown output format {fmt!r} (ome/npz/h5/fits).")
+    tiles = [dataclasses.replace(t, x=sess.transforms[i]["x"], y=sess.transforms[i]["y"],
+                                 rot90=sess.transforms[i]["rot90"],
+                                 flip_x=sess.transforms[i]["flip_x"],
+                                 flip_y=sess.transforms[i]["flip_y"])
+             for i, t in enumerate(sess.tiles)]
+    try:
+        result = merge_tiles(tiles)
+    except Exception as exc:
+        return _err(f"Merge: {type(exc).__name__}: {exc}")
+    H, W, D = result.counts.shape
+    out = Path(out_path).expanduser()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    if out.exists():
+        return _err(f"Destination already exists: {out} (no implicit overwrite).")
+    if result.counts.nbytes > MAX_CUBE_BYTES:
+        return _err(f"Mosaic is ~{result.counts.nbytes // (1024 * 1024)} MB; "
+                    f"exceeds the {MAX_CUBE_BYTES // (1024 * 1024)} MB output cap.")
+    # provenance (data_contract: mosaic output)
+    provenance = {
+        "tool": f"chnet-xrf-mosaic-builder {__version__}",
+        "algorithm": {"grid_harmonization": "conservative_rebin (fractional bin overlap)",
+                      "overlap_policy": "unweighted_mean",
+                      "rounding": "half_up",
+                      "equal_pixel_assumption": True,
+                      "mask_assumption": {sess.cube_names[i]: "fully acquired (no mask in file)"
+                                          for i, c in enumerate(sess.cubes) if c.mask is None}},
+        "origin_xy": list(result.origin_xy),
+        "coordinate_system": "transformed aligned tile pixels",
+        "inputs": [],
+    }
+    for i, t in enumerate(tiles):
+        c = sess.cubes[i]
+        cal = sess.cal[i]
+        provenance["inputs"].append({
+            "name": sess.cube_names[i], "file": str(c.path),
+            "format": (c.metadata or {}).get("source_format"),
+            "sha256": _sha256(c.path),
+            "original_m": c.calibration_m, "original_q": c.calibration_q,
+            "applied_m": cal["m"], "applied_q": cal["q"],
+            "provenance": cal["provenance"],
+            "reference_residual_keV": cal["residual"],
+            "transform": {"x": t.x, "y": t.y, "rot90": t.rot90,
+                          "flip_x": t.flip_x, "flip_y": t.flip_y},
+            "source_energy_edges": [float(result.energy_edges[0]), float(result.energy_edges[-1])],
+        })
+    energy = result.energy
+    m_f = float(energy[1] - energy[0]) if D > 1 else float(result.energy_edges[1] - result.energy_edges[0])
+    q_f = float(energy[0])
+    metadata = {
+        # xrfraw.io._attrs requires these top-level keys on every written file
+        "format": "data-only",
+        "source_file": "chnet-xrf-mosaic-builder",
+        "n_channels": int(D),
+        "dtype": str(result.counts.dtype),
+        "n_events": int(result.counts.sum()),
+        "software": f"chnet-xrf-mosaic-builder {__version__}",
+        "created_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "calibration": {"m": m_f, "q": q_f, "convention": "bin-mean",
+                        "energy_unit": "keV",
+                        "provenance": "mosaic target-bin centres (post-rebin)"},
+        # mosaic-specific provenance (data_contract "Mosaic output")
+        "provenance": provenance,
+        "mosaic": {"m_target": m_f, "q_target": q_f,
+                   "overlap_policy": "unweighted_mean", "rounding": "half_up"},
+    }
+    x_axis = np.arange(W, dtype=np.float64)
+    y_axis = np.arange(H, dtype=np.float64)
+    units = {"x": "pixel", "y": "pixel"}
+    mask = result.mask
+    metadata["grid"] = {"x_min": float(x_axis[0]), "x_step": 1.0,
+                        "y_min": float(y_axis[0]), "y_step": 1.0}
+    metadata["units"] = units
+    try:
+        from xrfraw import Dataset, write_dataset
+        ds = Dataset(img=result.counts, channel=np.arange(D, dtype=np.int64),
+                     x_axis=x_axis, y_axis=y_axis, mask=mask,
+                     metadata=metadata, source_file="chnet-xrf-mosaic-builder",
+                     n_events=int(result.counts.sum()), energy=energy,
+                     calibration_m=m_f, calibration_q=q_f, calibrated=True)
+        written = write_dataset(ds, out, fmt=fmt, overwrite=False)
+    except Exception as exc:
+        return _err(f"Write: {type(exc).__name__}: {exc}")
+    # read-back verification (T22 core): reload and compare
+    try:
+        back = load_cube(written)
+        counts_ok = bool(np.array_equal(np.asarray(back.array), result.counts))
+        energy_ok = bool(np.allclose(np.asarray(back.energy, dtype=np.float64), energy,
+                                     rtol=1e-5, atol=1e-9))
+        mask_ok = bool(np.array_equal(np.asarray(back.mask, dtype=bool), mask))
+        total_ok = int(np.asarray(back.array).sum()) == int(result.counts.sum())
+    except Exception as exc:
+        counts_ok = energy_ok = mask_ok = total_ok = False
+        verify_err = f"{type(exc).__name__}: {exc}"
+    else:
+        verify_err = None
+    verification = {"counts_exact": counts_ok, "energy_ok": energy_ok,
+                    "mask_ok": mask_ok, "total_counts_ok": total_ok,
+                    "error": verify_err}
+    sess.export_status = {"path": str(written), "shape": [H, W, D],
+                          "coverage_max": int(result.coverage.max()),
+                          "coverage_min_acquired": int(result.coverage[result.mask].min())
+                          if result.mask.any() else 0,
+                          "file_bytes": written.stat().st_size,
+                          "verification": verification}
+    status = "ok" if all([counts_ok, energy_ok, mask_ok, total_ok]) else "warning"
+    payload = _ok(path=str(written), shape=[H, W, D],
+                  coverage_max=int(result.coverage.max()),
+                  origin_xy=list(result.origin_xy),
+                  file_bytes=written.stat().st_size,
+                  verification=verification,
+                  note="FITS output is float32 (precision loss vs float64 mosaic)"
+                       if fmt == "fits" else None)
+    if status == "warning":
+        payload["status"] = "warning"
+        payload["error"] = "Mosaic written, but read-back verification FAILED: " + str(verify_err)
+    return payload

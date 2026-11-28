@@ -1,0 +1,9 @@
+# NOT TESTED: build local Docker image xrf-mosaic:latest first.
+Bootstrap: docker
+From: xrf-mosaic:latest
+
+%labels
+    Description "MA-XRF Mosaic Builder - M0 Dash scaffold (NOT PRODUCTION READY)"
+
+%runscript
+    exec python -m xrf_mosaic

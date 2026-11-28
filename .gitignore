@@ -1,0 +1,17 @@
+# user measurement data — never commit (per user request)
+test_data/
+
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+build/
+dist/
+
+# jupyter
+.ipynb_checkpoints/
+
+# tooling
+.pytest_cache/
+uv.lock

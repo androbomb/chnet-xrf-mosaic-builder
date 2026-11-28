@@ -1,0 +1,21 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+*.egg-info/
+dist/
+build/
+uv.lock.bak
+.env
+*.secret
+*.p12
+*.pem
+# Keep actual measurement files out of version control.
+*.ome.tif
+*.ome.tiff
+*.fits
+*.h5
+*.hdf5
+*.npz
+# Only commit small synthetic fixtures by deliberate force-add.
