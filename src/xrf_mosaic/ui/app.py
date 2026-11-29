@@ -26,13 +26,38 @@ from flask import Response, request
 from .. import __version__
 from ..data import load_xrf_lines
 from . import logic
-from .previews import line_map, spectrum_series, total_map
+from .previews import line_map, spectrum_series, total_map, total_map_raw
 from .png import write_png
 from .session import SessionStore
 
 store = SessionStore()
 
 _IDX_RE = re.compile(r'"index":\s*(\d+)|[A-Za-z-]+-(\d+)\.')
+
+# INFN palette: #4196B4 light-blue top bar, #002A48 dark blue for text inside
+# the light inputs (user-requested 2026-11-29); #ddd for labels that sit on
+# the dark page background (dcc.Checklist/RadioItems label text, which
+# inherits the component's own text token instead of the page color).
+_ACCENT = "#4196B4"
+_INPUT_TEXT = "#002A48"
+_LBL = {"color": "#ddd"}
+
+_CMAPS = [
+    {"label": "grey (white max, black min)", "value": "greys_r"},
+    {"label": "jet", "value": "Jet"},
+    {"label": "viridis", "value": "Viridis"},
+]
+
+
+def _num(v):
+    """Input value -> float or None (empty/None/NaN -> None)."""
+    if v is None:
+        return None
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return None
+    return None if f != f else f  # NaN -> None
 
 
 def _idx_from_prop(prop_id: str) -> int | None:
@@ -49,8 +74,10 @@ def _spectrum_figure(cube, m, q):
     else:
         x, y = spectrum_series(cube.array)
         xlabel = "channel"
-    fig = go.Figure(go.Scattergl(x=x, y=y, mode="lines", fill="tozeroy",
-                                 line={"width": 1, "color": "#4ad"}))
+    # go.Scatter (SVG), not Scattergl: WebGL canvases do not render in
+    # sandboxed Jupyter iframes until clicked; <=1000 points is cheap as SVG.
+    fig = go.Figure(go.Scatter(x=x, y=y, mode="lines", fill="tozeroy",
+                               line={"width": 1, "color": "#4ad"}))
     fig.update_layout(margin={"l": 45, "r": 8, "t": 18, "b": 30},
                       xaxis_title=xlabel, yaxis_title="counts", height=170,
                       paper_bgcolor="#1b1b1b", plot_bgcolor="#111",
@@ -58,18 +85,82 @@ def _spectrum_figure(cube, m, q):
     return fig
 
 
-def _tile_row(i: int, token: str, info: dict, cube) -> list:
+def _map_figure(img2d, cmap: str = "greys_r", logb: bool = True,
+                vmin=None, vmax=None) -> go.Figure:
+    """Interactive total-counts map: zoomable heatmap with colorbar.
+
+    ``img2d`` is the block-summed (count-conserving) 2-D map; ``vmin``/
+    ``vmax`` are user bounds in COUNTS (converted to the log axis when
+    ``logb`` is on). The default grey scale is white max / black min.
+    """
+    z = np.asarray(img2d, dtype=np.float64)
+    if logb:
+        z = np.log10(z + 1.0)
+    if vmin is not None and vmax is not None and vmin > vmax:
+        vmin, vmax = vmax, vmin  # be forgiving on swapped bounds
+    if logb:
+        vmin = np.log10(vmin + 1.0) if vmin is not None else None
+        vmax = np.log10(vmax + 1.0) if vmax is not None else None
+    title = "log10(counts+1)" if logb else "counts"
+    fig = go.Figure(go.Heatmap(
+        z=z, text=np.asarray(img2d), colorscale=cmap, zmin=vmin, zmax=vmax,
+        colorbar={"title": {"text": title, "side": "right"}, "thickness": 10},
+        hovertemplate="x:%{x} · y:%{y}<br>counts: %{text}<extra></extra>",
+        xgap=0, ygap=0))
+    fig.update_layout(height=300, margin={"l": 48, "r": 8, "t": 8, "b": 30},
+                      xaxis_title="x (px)", yaxis_title="y (px)",
+                      paper_bgcolor="#1b1b1b", plot_bgcolor="#111",
+                      font={"size": 11, "color": "#ddd"})
+    return fig
+
+
+def _match_id(prop_id: str, rtype: str) -> dict | None:
+    """Pattern id from a triggered prop_id -> {'index': i[, 'row': j]}.
+
+    Dash 2.x serializes pattern ids as JSON ('{"index":0,"type":"ref-add"}.n_clicks');
+    the legacy hyphenated form ('ref-add-3.n_clicks') is still accepted.
+    """
+    base = prop_id.split(".")[0]
+    if base.startswith("{"):
+        try:
+            d = json.loads(base)
+        except ValueError:
+            return None
+        if not isinstance(d, dict) or d.get("type") != rtype or not isinstance(d.get("index"), int):
+            return None
+        out = {"index": d["index"]}
+        if isinstance(d.get("row"), int):
+            out["row"] = d["row"]
+        return out
+    if rtype == "ref-del":
+        m = re.match(r"^ref-del-(\d+)-(\d+)$", base)
+        if m:
+            return {"index": int(m.group(1)), "row": int(m.group(2))}
+        return None
+    m = re.match(rf"^{re.escape(rtype)}-(\d+)$", base)
+    if not m:
+        return None
+    return {"index": int(m.group(1))}
+
+
+def _ref_rows(i: int, pts: list) -> list:
+    """Rendered reference-point chips (each deletable) for tile i."""
+    if not pts:
+        return html.Span("no points yet",
+                         style={"color": "#666", "fontSize": "0.85em"})
+    chips = []
+    for j, (c, e) in enumerate(pts):
+        chips.append(html.Div([
+            html.Span(f"{c} → {e} keV  ", style={"color": "#cfc"}),
+            html.Button("✕", id={"type": "ref-del", "index": i, "row": j},
+                        n_clicks=0, style={"padding": "0 8px", "fontSize": "0.85em"}),
+        ], style={"display": "inline-block", "margin": "0 10px 2px 0"}))
+    return chips
+
+
+def _tile_row(i: int, info: dict, cube,
+              cmap: str = "greys_r", logb: bool = True, vmin=None, vmax=None) -> list:
     """Stage-3 calibration row for one tile (built by the Open callback)."""
-    refs = [
-        html.Div([
-            dcc.Input(id={"type": "ref-c", "index": i, "row": j}, type="number",
-                      min=0, step=1, placeholder="channel",
-                      style={"width": "6.5rem", "display": "inline-block"}),
-            dcc.Input(id={"type": "ref-e", "index": i, "row": j}, type="text",
-                      placeholder="keV", style={"width": "6.5rem", "display": "inline-block"}),
-        ], style={"display": "inline-block", "margin-right": "1rem"})
-        for j in range(4)
-    ]
     badges = []
     if info["calibrated"]:
         badges.append(html.Span("calibrated (metadata)", style={"color": "#6c6"}))
@@ -83,28 +174,51 @@ def _tile_row(i: int, token: str, info: dict, cube) -> list:
         badges.append(html.Span(info["grid_warning"], style={"color": "#fc6"}))
     return [
         html.Hr(),
+        # Badges are real HTML children (flex row), never str()'d: str() on a
+        # Dash component leaks its repr into the page (seen in the field).
         html.Div([
             html.B(f"tile {i} · {info['name']}"),
-            html.Span(f"  ({info['shape'][0]}×{info['shape'][1]}×{info['shape'][2]})",
+            html.Span(f"({info['shape'][0]}×{info['shape'][1]}×{info['shape'][2]})",
                       style={"color": "#999", "fontSize": "0.85em"}),
-            html.Span(" · " + " · ".join([str(b) for b in badges]), style={"fontSize": "0.85em"}),
-        ]),
+            html.Span("·", style={"fontSize": "0.85em"}),
+            *badges,
+        ], style={"display": "flex", "flexWrap": "wrap", "alignItems": "baseline",
+                  "columnGap": "0.6em", "rowGap": "2px"}),
         html.Div([
-            html.Img(src=f"/calmap/{token}/{i}.png", style={"maxWidth": "220px",
-                                                            "imageRendering": "pixelated"}),
+            # Interactive map (plotly heatmap): zoom/pan, colorbar, hover
+            # shows exact block-summed counts. Replaces the static PNG.
+            dcc.Graph(id={"type": "cal-map", "index": i},
+                      figure=_map_figure(total_map_raw(cube.array), cmap, logb, vmin, vmax),
+                      config={"displayModeBar": True, "displaylogo": False,
+                              "scrollZoom": True},
+                      style={"width": "320px", "flexShrink": "0"}),
             html.Div([
                 html.Div([
                     html.Label("m: "),
                     dcc.Input(id={"type": "cal-m", "index": i}, type="text",
                               value="" if info["m"] is None else f"{info['m']:.10g}",
-                              style={"width": "7rem"}),
+                              style={"width": "7rem", "color": _INPUT_TEXT}),
                     html.Label("  q: "),
                     dcc.Input(id={"type": "cal-q", "index": i}, type="text",
                               value="" if info["q"] is None else f"{info['q']:.10g}",
-                              style={"width": "7rem"}),
+                              style={"width": "7rem", "color": _INPUT_TEXT}),
                 ]),
-                html.Div("reference points (channel, keV):", style={"margin": "6px 0 2px"}),
-                html.Div(refs, style={"marginBottom": "6px"}),
+                html.Div("reference points (channel, keV) — add at least 2, then Apply:",
+                         style={"margin": "6px 0 2px"}),
+                html.Div([
+                    dcc.Input(id={"type": "ref-c-in", "index": i}, type="number",
+                              min=0, step=1, placeholder="channel",
+                              style={"width": "6.5rem", "display": "inline-block",
+                                     "color": _INPUT_TEXT}),
+                    dcc.Input(id={"type": "ref-e-in", "index": i}, type="text",
+                              placeholder="keV",
+                              style={"width": "6.5rem", "display": "inline-block",
+                                     "color": _INPUT_TEXT}),
+                    html.Button("add point", id={"type": "ref-add", "index": i}, n_clicks=0),
+                    html.Button("clear", id={"type": "ref-clear", "index": i}, n_clicks=0),
+                ], style={"marginBottom": "4px", "alignItems": "center"}),
+                html.Div(id={"type": "ref-rows", "index": i}, style={"marginBottom": "4px"}),
+                dcc.Store(id={"type": "ref-points", "index": i}, data=[]),
                 html.Div([
                     html.Button("Apply calibration", id={"type": "apply-cal", "index": i},
                                 n_clicks=0),
@@ -161,7 +275,14 @@ def build_app() -> Dash:
         '    {%metas%}\n'
         '    <title>{%title%}</title>\n'
         '    {%scripts%}\n'
-        '    <style>html, body { margin: 0; background: #111; }</style>\n'
+        '    <style>'
+        'html, body { margin: 0; background: #111; }'
+        # Text inside light inputs: INFN dark blue (user request 2026-11-29);
+        # !important beats Dash's later-in-document default input color.
+        # Dash 2.11 mounts under #react-entry-point (there is no #root).
+        '#react-entry-point input, #react-entry-point select, '
+        '#react-entry-point textarea { color: ' + _INPUT_TEXT + ' !important; }'
+        '</style>\n'
         '    <script>\n' + _CANVAS_JS + '\n    </script>\n'
         '</head>\n<body>\n'
         '    {%app_entry%}\n'
@@ -173,14 +294,24 @@ def build_app() -> Dash:
     line_values = {l["element"]: float(l["value"]) for l in load_xrf_lines()}
 
     app.layout = html.Div([
+        # INFN light-blue top bar (matches xrf-visualizer navbar accent)
+        html.Div([
+            html.Span("CHNet XRF Mosaic Builder",
+                      style={"fontWeight": 700, "fontSize": "1.15rem"}),
+            html.Span(f"v{__version__} · MA-XRF tile mosaics",
+                      style={"opacity": 0.85}),
+        ], style={"backgroundColor": _ACCENT, "color": "#002A48",
+                  "display": "flex", "justifyContent": "space-between",
+                  "alignItems": "center", "flexWrap": "wrap", "columnGap": "10px",
+                  "padding": "8px 16px", "marginBottom": "12px"}),
+        html.Div([
         dcc.Store(id="token", data=""),
         dcc.Store(id="transforms", data={}),
         dcc.Store(id="window-ver", data=0),
         dcc.Store(id="selected-tile", data=None),
         dcc.Input(id="transform-queue-in", type="text", value="", style={"display": "none"}),
 
-        html.H1("CHNet XRF Mosaic Builder"),
-        html.Div(f"v{__version__} · credentials stay server-side · cube/output cap 1 GiB",
+        html.Div("credentials stay server-side · cube/output cap 1 GiB",
                  style={"color": "#888", "marginBottom": "18px"}),
 
         # ---------------- stage 1: data access ----------------
@@ -197,7 +328,8 @@ def build_app() -> Dash:
                 dcc.Input(id="webdav-user", type="text", placeholder="username (optional)"),
                 dcc.Input(id="webdav-pass", type="password", placeholder="password (optional)"),
                 dcc.Checklist(id="allow-http", value=[],
-                              options=[{"label": "allow plain http (local LAN only)", "value": 1}]),
+                              options=[{"label": "allow plain http (local LAN only)", "value": 1}],
+                              labelStyle=_LBL),
             ]),
             html.Button("Fetch data", id="fetch-btn", n_clicks=0, style={"marginTop": "8px"}),
         ]),
@@ -220,6 +352,23 @@ def build_app() -> Dash:
             html.Span(id="cal-badge", style={"marginRight": "14px", "color": "#6c6"}),
             html.Button("Align maps", id="align-btn", n_clicks=0, disabled=True),
         ]),
+        # Shared map display controls (apply to every tile map below)
+        html.Div([
+            html.Label("map: "),
+            dcc.Dropdown(id="map-cmap", value="greys_r", options=_CMAPS,
+                         style={"display": "inline-block", "width": "240px"}),
+            dcc.Checklist(id="map-log", value=[1],
+                          options=[{"label": "log counts", "value": 1}],
+                          labelStyle=_LBL,
+                          style={"display": "inline-block", "marginLeft": "12px"}),
+            html.Label("  min "),
+            dcc.Input(id="map-min", type="number", min=0, placeholder="auto",
+                      style={"width": "6rem", "display": "inline-block"}),
+            html.Label("  max "),
+            dcc.Input(id="map-max", type="number", min=0, placeholder="auto",
+                      style={"width": "6rem", "display": "inline-block"}),
+            html.Span("(min/max in counts)", style={"color": "#888", "fontSize": "0.85em"}),
+        ], style={"margin": "8px 0", "alignItems": "center"}),
         html.Div(id="align-alert", style={"margin": "8px 0"}),
         html.Div(id="cal-rows"),
 
@@ -248,6 +397,7 @@ def build_app() -> Dash:
                          style={"width": "180px", "display": "inline-block"}),
                 dcc.Checklist(id="visible", value=[1],
                               options=[{"label": "visible", "value": 1}],
+                              labelStyle=_LBL,
                               style={"display": "inline-block", "marginLeft": "12px"}),
             ], style={"marginTop": "6px", "alignItems": "center"}),
             html.Div([
@@ -279,7 +429,9 @@ def build_app() -> Dash:
         # ---------------- export ----------------
         html.H2("Export"),
         html.Div([
-            dcc.RadioItems(id="out-fmt", value="ome", style={"display": "inline-block"}, options=[
+            dcc.RadioItems(id="out-fmt", value="ome", style={"display": "inline-block"},
+                           labelStyle=_LBL,
+                           options=[
                 {"label": " ome", "value": "ome"}, {"label": " npz", "value": "npz"},
                 {"label": " h5", "value": "h5"}, {"label": " fits", "value": "fits"}]),
             html.Span(" (fits output = float32)", style={"color": "#888", "fontSize": "0.85em"}),
@@ -289,8 +441,10 @@ def build_app() -> Dash:
                         style={"marginLeft": "12px"}),
         ], style={"marginTop": "16px"}),
         html.Div(id="export-alert", style={"margin": "8px 0"}),
-    ], style={"maxWidth": "1100px", "margin": "0 auto", "padding": "12px",
-              "fontFamily": "system-ui, sans-serif", "color": "#eee"})
+        ], style={"maxWidth": "1100px", "margin": "0 auto", "padding": "12px",
+                  "fontFamily": "system-ui, sans-serif", "color": "#eee"}),
+    ], style={"backgroundColor": "#111", "minHeight": "100vh",
+              "fontFamily": "system-ui, sans-serif"})
 
     # ------------------------------------------------------------------ token
     @app.callback(Output("token", "data"), Input("token", "data"))
@@ -324,6 +478,7 @@ def build_app() -> Dash:
                       "good"), \
             [html.Div(f"{len(names)} file(s):"),
              dcc.Checklist(id="file-check", options=names, value=names,
+                           labelStyle=_LBL,
                            style={"maxHeight": "220px", "overflowY": "auto"})], \
             False
 
@@ -334,18 +489,24 @@ def build_app() -> Dash:
                    Output("cal-badge", "children"),
                    Output("align-btn", "disabled")],
                   [Input("token", "data"), Input("open-btn", "n_clicks")],
-                  [State("file-check", "value")])
-    def _open(token, n, selected):
+                  [State("file-check", "value"),
+                   State("map-cmap", "value"), State("map-log", "value"),
+                   State("map-min", "value"), State("map-max", "value")])
+    def _open(token, n, selected, map_cmap, map_log, map_min, map_max):
         if not n:
             return (no_update,) * 5
         s = _session(token)
         out = logic.open_selected(s, selected or [])
         if out["status"] == "error":
             return _alert(out["error"], "bad"), (no_update,) * 4
+        vmin = _num(map_min); vmax = _num(map_max)
+        if vmin is not None and vmax is not None and vmin > vmax:
+            vmin, vmax = vmax, vmin
         rows, cal_rows = [], []
         for i, info in enumerate(out["loaded"]):
             st = logic.tile_state(s, i)
-            cal_rows.extend(_tile_row(i, token, st, s.cubes[i]))
+            cal_rows.extend(_tile_row(i, st, s.cubes[i], map_cmap or "greys_r",
+                                      bool(map_log), vmin, vmax))
             rows.append(html.Div([
                 html.B(f"{i}. {info['name']}"),
                 html.Span(f"  {info['shape'][0]}×{info['shape'][1]}×{info['shape'][2]} · "
@@ -370,9 +531,8 @@ def build_app() -> Dash:
                    Input({"type": "apply-cal", "index": ALL}, "n_clicks")],
                   [State({"type": "cal-m", "index": ALL}, "value"),
                    State({"type": "cal-q", "index": ALL}, "value"),
-                   State({"type": "ref-c", "index": ALL, "row": ALL}, "value"),
-                   State({"type": "ref-e", "index": ALL, "row": ALL}, "value")])
-    def _apply_cal(token, triggers, m_vals, q_vals, ref_c, ref_e):
+                   State({"type": "ref-points", "index": ALL}, "data")])
+    def _apply_cal(token, triggers, m_vals, q_vals, points_l):
         ctx = callback_context
         fired = [t for t in (ctx.triggered or [])
                  if t["value"] and _idx_from_prop(t["prop_id"]) is not None
@@ -383,9 +543,7 @@ def build_app() -> Dash:
         i = _idx_from_prop(fired[0]["prop_id"])
         n = len(m_vals)
         s = _session(token)
-        # 2-D (index, row) states arrive flattened row-major: i0r0..i0r3, i1r0..
-        pairs = list(zip(ref_c[i * 4:(i + 1) * 4], ref_e[i * 4:(i + 1) * 4]))
-        out = logic.apply_calibration(s, i, m_vals[i], q_vals[i], pairs)
+        out = logic.apply_calibration(s, i, m_vals[i], q_vals[i], points_l[i] or [])
         statuses, figs = [no_update] * n, [no_update] * n
         if out["status"] == "error":
             statuses[i] = _alert(out["error"], "bad")
@@ -397,6 +555,67 @@ def build_app() -> Dash:
             figs[i] = _spectrum_figure(s.cubes[i], s.cal[i]["m"], s.cal[i]["q"])
         ok = logic.all_calibrated(s)
         return statuses, figs, ("All calibrated ✓" if ok else "calibration pending…"), not ok
+
+    # -------------------------------------- reference points: add/clear/del
+    @app.callback([Output({"type": "ref-points", "index": ALL}, "data"),
+                   Output({"type": "ref-rows", "index": ALL}, "children")],
+                  [Input("token", "data"),
+                   Input({"type": "ref-add", "index": ALL}, "n_clicks"),
+                   Input({"type": "ref-clear", "index": ALL}, "n_clicks"),
+                   Input({"type": "ref-del", "index": ALL, "row": ALL}, "n_clicks")],
+                  [State({"type": "ref-points", "index": ALL}, "data"),
+                   State({"type": "ref-c-in", "index": ALL}, "value"),
+                   State({"type": "ref-e-in", "index": ALL}, "value")])
+    def _ref_edit(token, add_trig, clear_trig, del_trig, points_l, c_vals, e_vals):
+        ctx = callback_context
+        ev = {}
+        for t in (ctx.triggered or []):
+            for rtype in ("ref-add", "ref-clear", "ref-del"):
+                d = _match_id(t["prop_id"], rtype)
+                if d:
+                    ev[rtype] = d
+        n = len(points_l)
+        if not ev:
+            return [no_update] * n, [no_update] * n
+        new_points = [list(p) for p in (points_l or [])]
+        touched = set()
+        if "ref-del" in ev:
+            i, j = ev["ref-del"]["index"], ev["ref-del"]["row"]
+            if i < n and j < len(new_points[i]):
+                del new_points[i][j]
+                touched.add(i)
+        if "ref-clear" in ev:
+            i = ev["ref-clear"]["index"]
+            if i < n:
+                new_points[i] = []
+                touched.add(i)
+        if "ref-add" in ev:
+            i = ev["ref-add"]["index"]
+            if i < n:
+                c, e = c_vals[i], e_vals[i]
+                if c is not None and str(e).strip():
+                    pair = [int(float(c)), str(e).strip()]
+                    if pair not in new_points[i]:  # no silent duplicates
+                        new_points[i].append(pair)
+                    touched.add(i)
+        return ([no_update if i not in touched else new_points[i] for i in range(n)],
+                [no_update if i not in touched else _ref_rows(i, new_points[i])
+                 for i in range(n)])
+
+    # --------------------------------------------------- stage 3: map figures
+    @app.callback(Output({"type": "cal-map", "index": ALL}, "figure"),
+                  [Input("token", "data"), Input("map-cmap", "value"),
+                   Input("map-log", "value"), Input("map-min", "value"),
+                   Input("map-max", "value")])
+    def _paint_maps(token, cmap, logval, vmin, vmax):
+        s = store.get(token)
+        if s is None or not s.cubes:
+            return []
+        vmin = _num(vmin); vmax = _num(vmax)
+        if vmin is not None and vmax is not None and vmin > vmax:
+            vmin, vmax = vmax, vmin
+        return [_map_figure(total_map_raw(c.array), cmap or "greys_r",
+                            bool(logval), vmin, vmax) for c in s.cubes]
 
     # -------------------------------------------------------- stage 3 → 4 gate
     @app.callback([Output("align-alert", "children"),
@@ -549,14 +768,8 @@ def build_app() -> Dash:
         return _alert("\n".join(lines), "good" if ok_all else "warn")
 
     # ---------------------------------------------------------- preview routes
-    @app.server.route("/calmap/<token>/<int:i>.png")
-    def _calmap_png(token, i):
-        s = store.get(token)
-        if s is None or i >= len(s.cubes):
-            return Response("not found", status=404)
-        return Response(write_png(total_map(s.cubes[i].array)),
-                        content_type="image/png", headers={"Cache-Control": "no-store"})
-
+    # (Stage-3 tile maps are plotly Graphs, not PNG routes; the /tiles route
+    # below still serves the alignment canvas.)
     @app.server.route("/tiles/<token>/<int:i>.png")
     def _tile_png(token, i):
         s = store.get(token)

@@ -22,7 +22,11 @@ def _block_reduce(a: np.ndarray, max_side: int) -> np.ndarray:
             continue
         blocks = int(np.ceil(n / max_side))
         parts = np.array_split(out, blocks, axis=axis)
-        out = np.stack([p.sum(axis=axis) for p in parts])
+        out = np.array([p.sum(axis=axis) for p in parts])
+        if axis == 1:
+            # stack puts the block index on axis 0; for a column split the
+            # blocks are columns, so transpose back to (rows, col-blocks)
+            out = out.T
     return out
 
 
@@ -38,6 +42,16 @@ def _to_u8_image(a: np.ndarray) -> np.ndarray:
 def total_map(counts: np.ndarray, max_side: int = MAX_PREVIEW_SIDE) -> np.ndarray:
     """Total counts over all channels, block-reduced to the preview grid."""
     return _to_u8_image(_block_reduce(counts.sum(axis=2), max_side))
+
+
+def total_map_raw(counts: np.ndarray, max_side: int = MAX_PREVIEW_SIDE) -> np.ndarray:
+    """Total counts over all channels, block-reduced (counts preserved).
+
+    Float, unscaled: for interactive map figures where log/min/max are
+    applied at render time (unlike :func:`total_map`, which is a final
+    log1p-scaled uint8 image).
+    """
+    return _block_reduce(counts.sum(axis=2), max_side).astype(np.float64)
 
 
 def window_weights(n_bins: int, lo: float, hi: float,

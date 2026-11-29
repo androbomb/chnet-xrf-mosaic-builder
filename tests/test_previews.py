@@ -33,6 +33,39 @@ def test_spectrum_uncalibrated_mq():
     assert y.sum() == counts.sum()
 
 
+def test_total_map_raw_preserves_counts_and_shape():
+    counts = _cube((300, 200, 64), seed=2)
+    m = previews.total_map_raw(counts)
+    assert m.shape == (300, 200)
+    assert m.dtype == np.float64
+    assert m.sum() == counts.sum()  # block-summed, counts preserved
+
+
+def test_total_map_raw_block_reduces_large_maps():
+    counts = _cube((700, 400, 16), seed=3)
+    m = previews.total_map_raw(counts)
+    assert m.shape == (3, 2)  # ceil(700/320)=3, ceil(400/320)=2
+    assert m.sum() == counts.sum()
+
+
+def test_total_map_raw_single_axis_not_transposed():
+    # regression: column-only reduction used to transpose the map
+    z2d = np.zeros((700, 100))
+    z2d[600, 90] = 5.0  # bottom-right feature
+    counts = np.zeros((700, 100, 4), dtype=np.uint32)
+    counts[:, :, 0] = z2d.astype(np.uint32)
+    m = previews.total_map_raw(counts)
+    assert m.shape == (3, 100)
+    assert m[2, 90] == 5.0  # feature stays bottom-right
+
+
+def test_total_map_raw_small_passthrough():
+    counts = _cube((50, 60, 32), seed=4)
+    m = previews.total_map_raw(counts)
+    assert m.shape == (50, 60)
+    assert np.allclose(m, counts.sum(axis=2))
+
+
 def test_spectrum_blocksummed_preserves_counts():
     # n > MAX_SPECTRUM_POINTS path (block-summed)
     D = 1500
