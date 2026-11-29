@@ -6,6 +6,8 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 .venv/
+.venv-windows/
+example_tiles/
 build/
 dist/
 
