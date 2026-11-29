@@ -13,6 +13,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - run: python -m pip install numpy pytest
+      - run: python -m pip install -e ".[webdav]" pytest
       - run: PYTHONPATH=src python -m pytest -q
-# Sci-core smoke only. Add optional-dependency IO/UI integration lanes after M1/M4.
+# Full suite (real-data tests skip when XRF_MOSAIC_TEST_FILES is unset).
