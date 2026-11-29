@@ -1,6 +1,6 @@
 # Kickstart — xrf-raw-converter: symmetric read/write API (prompt for the coding agent)
 
-Project root: `/workspace/exchange/xrf-raw-converter` (public, MIT, Python 3.12,
+Project root: the sibling repo `xrf-raw-converter` (public, MIT, Python 3.12,
 `src/xrfraw/`, tests in `tests/`). Read `AGENTS.md`, `README.md` and
 `src/xrfraw/io.py` before touching anything. Do not fabricate APIs: everything
 below was verified against the 0.1.4 source.
