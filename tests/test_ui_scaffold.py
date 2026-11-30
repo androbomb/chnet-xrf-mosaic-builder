@@ -190,3 +190,102 @@ def test_ref_rows_render_chips():
     del_btn = rows[1].to_plotly_json()["props"]["children"][1].to_plotly_json()["props"]
     assert del_btn["id"] == {"type": "ref-del", "index": 0, "row": 1}
     assert "no points yet" in str(ui_app._ref_rows(0, []))
+
+
+# ---------------- stage-3 line picker + click-select + colormap -------------
+
+def _pat_ids(node, acc=None):
+    """Collect (type, index) pattern ids from a Dash component tree."""
+    if acc is None:
+        acc = set()
+    if isinstance(node, (list, tuple)):
+        for c in node:
+            _pat_ids(c, acc)
+    elif node is not None and hasattr(node, "_prop_names"):
+        nid = getattr(node, "id", None)
+        if isinstance(nid, dict):
+            acc.add((nid.get("type"), nid.get("index")))
+        _pat_ids(getattr(node, "children", None), acc)
+    return acc
+
+
+def test_tile_row_has_line_picker():
+    import numpy as np
+    from types import SimpleNamespace
+    from xrf_mosaic.ui import app as ui_app
+    cube = SimpleNamespace(array=np.zeros((4, 6, 3), dtype=np.int32))
+    info = {"calibrated": False, "has_mask": True, "grid_warning": None,
+            "name": "t0", "shape": (4, 6, 3), "m": None, "q": None}
+    pats = _pat_ids(ui_app._tile_row(0, info, cube))
+    assert ("ref-search", 0) in pats and ("ref-line-dl", 0) in pats
+
+
+def _cb_key(app, suffix):
+    for key in app.callback_map:
+        if key.endswith(suffix):
+            return key
+    raise KeyError(suffix)
+
+
+def test_ref_line_filter_callback():
+    from xrf_mosaic.ui import app as ui_app
+    app = build_app()
+    cb = _raw_callback(app, _cb_key(app, '"type":"ref-line-dl"}.options'))
+    (pb, allv) = cb(["Pb", None])
+    assert pb and all(o["value"].startswith("Pb") for o in pb)
+    assert len(allv) == len(ui_app._LINE_OPTIONS)
+    assert cb(["zzzz-nosuch"]) == [[]]
+
+
+def test_ref_line_to_kev_callback():
+    from types import SimpleNamespace
+    from dash import no_update
+    from xrf_mosaic.ui import app as ui_app
+    app = build_app()
+    cb = _raw_callback(app, _cb_key(app, '"type":"ref-e-in"}.value'))
+    orig = ui_app.callback_context
+    try:
+        ui_app.callback_context = SimpleNamespace(triggered=[])
+        assert cb([None, None]) == [no_update, no_update]
+        ui_app.callback_context = SimpleNamespace(
+            triggered=[{"prop_id": '{"index":1,"type":"ref-line-dl"}.value'}])
+        out = cb([None, "Pb (La)"])
+        assert out[0] is no_update
+        assert out[1] == "10.551"
+    finally:
+        ui_app.callback_context = orig
+
+
+def test_select_queue_callback():
+    from dash import no_update
+    app = build_app()
+    cb = _raw_callback(app, "sel-tile.value")
+    assert cb("3:1234567") == 3
+    assert cb("") is no_update
+    assert cb("x:1") is no_update
+
+
+def test_favicon_in_index():
+    assert "data:image/png;base64" in build_app().index_string
+
+
+def test_canvas_cmap_in_layout_and_src():
+    import numpy as np
+    from types import SimpleNamespace
+    from xrf_mosaic.ui import app as ui_app
+    assert "canvas-cmap" in _layout_ids()
+
+    counts = np.zeros((4, 6, 3), dtype=np.int32)
+    s = SimpleNamespace(align_ready=True, window=None,
+                        tiles=[SimpleNamespace(counts=counts)],
+                        transforms={0: {"rot90": 1, "flip_x": False, "flip_y": False,
+                                        "x": 2, "y": 3, "opacity": 1.0,
+                                        "visible": True}})
+    out = ui_app._canvas_children(s, "tok", {}, 1.0, None, 7, cmap="Jet")
+    img = out[0]
+    assert "&cmap=Jet" in img.src
+    assert img.src.endswith("&t=100")  # rot90=1, flipx=0, flipy=0
+    # rot90 swaps the pixel dims: original 4x6 -> box must be 6 tall x 4 wide
+    assert img.style["width"] == 4 and img.style["height"] == 6
+    assert out[0].src != ui_app._canvas_children(
+        s, "tok", {}, 1.0, None, 7, cmap="greys_r")[0].src

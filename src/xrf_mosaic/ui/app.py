@@ -26,6 +26,8 @@ from flask import Response, request
 from .. import __version__
 from ..data import load_xrf_lines
 from . import logic
+from .cmaps import cmap_lut
+from .favicon import FAVICON_DATA_URI
 from .previews import line_map, spectrum_series, total_map, total_map_raw
 from .png import write_png
 from .session import SessionStore
@@ -50,6 +52,13 @@ _CMAPS = [
 
 # <summary> header for the section accordions (native <details>, open by default)
 _SUMMARY_STYLE = {"fontSize": "1.35rem", "fontWeight": 700, "cursor": "pointer"}
+
+# XRF line list, shared by both pickers (stage-3 reference points, stage-4
+# preview window); loaded once at import.
+_LINES = load_xrf_lines()
+_LINE_OPTIONS = [{"label": f"{l['element']} — {l['value']} keV", "value": l["element"]}
+                 for l in _LINES]
+_LINE_VALUES = {l["element"]: float(l["value"]) for l in _LINES}
 
 
 def _num(v):
@@ -213,13 +222,24 @@ def _tile_row(i: int, info: dict, cube,
                               min=0, step=1, placeholder="channel",
                               style={"width": "6.5rem", "display": "inline-block",
                                      "color": _INPUT_TEXT}),
+                    # searchable line picker (same UX as the stage-4 one):
+                    # type "Pb" -> pick "Pb (La)" -> the keV fills the input right of it
+                    dcc.Input(id={"type": "ref-search", "index": i}, type="text",
+                              placeholder="cerca elemento (es. Pb)",
+                              style={"width": "7rem", "display": "inline-block",
+                                     "marginLeft": "6px", "color": _INPUT_TEXT}),
+                    dcc.Dropdown(id={"type": "ref-line-dl", "index": i},
+                                 options=_LINE_OPTIONS, placeholder="linea",
+                                 style={"display": "inline-block", "width": "190px",
+                                        "marginLeft": "4px"}),
                     dcc.Input(id={"type": "ref-e-in", "index": i}, type="text",
                               placeholder="keV",
                               style={"width": "6.5rem", "display": "inline-block",
-                                     "color": _INPUT_TEXT}),
+                                     "marginLeft": "6px", "color": _INPUT_TEXT}),
                     html.Button("add point", id={"type": "ref-add", "index": i}, n_clicks=0),
                     html.Button("clear", id={"type": "ref-clear", "index": i}, n_clicks=0),
-                ], style={"marginBottom": "4px", "alignItems": "center"}),
+                ], style={"marginBottom": "4px", "alignItems": "center",
+                          "flexWrap": "wrap", "rowGap": "4px"}),
                 # minHeight reserves one chip row: adding reference points (chips appear as
                 # text) must not push the rows below (layout shift, 2026-11-30).
                 html.Div(id={"type": "ref-rows", "index": i},
@@ -248,7 +268,7 @@ def _alert(text: str, kind: str):
 
 
 def _canvas_children(s, token: str, transforms: dict, zoom: float,
-                     selected, ver: int) -> list:
+                     selected, ver: int, cmap: str = "greys_r") -> list:
     if not s.align_ready or not s.tiles:
         return []
     kind = "line" if (s.window and s.window[1] is not None) else "total"
@@ -258,11 +278,18 @@ def _canvas_children(s, token: str, transforms: dict, zoom: float,
         if not tr:
             continue
         h, w = t.counts.shape[0], t.counts.shape[1]
+        if tr.get("rot90", 0) % 2:
+            h, w = w, h  # rot90 swaps the pixel dims; the img box must follow
+        extra = f"&cmap={cmap}" if cmap and cmap != "greys_r" else ""
+        # &t= : the PNG content depends on rot/flip (server-side), and the
+        # browser never re-requests an img whose src did not change
+        tver = f"{tr['rot90']}{int(tr['flip_x'])}{int(tr['flip_y'])}"
         out.append(html.Img(
-            src=f"/tiles/{token}/{i}.png?kind={kind}&v={ver}",
+            src=f"/tiles/{token}/{i}.png?kind={kind}&v={ver}{extra}&t={tver}",
             style={"position": "absolute",
                    "left": tr["x"] * zoom, "top": tr["y"] * zoom,
-                   "width": w * zoom, "opacity": tr.get("opacity", 1.0),
+                   "width": w * zoom, "height": h * zoom,
+                   "opacity": tr.get("opacity", 1.0),
                    "display": "block" if tr.get("visible", True) else "none",
                    "cursor": "move", "imageRendering": "pixelated",
                    "outline": "2px solid #4af" if selected == i else "none"},
@@ -282,6 +309,7 @@ def build_app() -> Dash:
     app.index_string = (
         '<!DOCTYPE html>\n<html>\n<head>\n'
         '    {%metas%}\n'
+        f'    <link rel="icon" type="image/png" href="{FAVICON_DATA_URI}">\n'
         '    <title>{%title%}</title>\n'
         '    {%scripts%}\n'
         '    <style>'
@@ -298,9 +326,6 @@ def build_app() -> Dash:
         '    <footer>{%config%}{%renderer%}</footer>\n'
         '</body>\n</html>'
     )
-    line_options = [{"label": f"{l['element']} — {l['value']} keV", "value": l["element"]}
-                    for l in load_xrf_lines()]
-    line_values = {l["element"]: float(l["value"]) for l in load_xrf_lines()}
 
     app.layout = html.Div([
         # INFN light-blue top bar (matches xrf-visualizer navbar accent)
@@ -319,6 +344,7 @@ def build_app() -> Dash:
         dcc.Store(id="window-ver", data=0),
         dcc.Store(id="selected-tile", data=None),
         dcc.Input(id="transform-queue-in", type="text", value="", style={"display": "none"}),
+        dcc.Input(id="select-queue-in", type="text", value="", style={"display": "none"}),
 
         html.Div("credentials stay server-side · cube/output cap 1 GiB",
                  style={"color": "#888", "marginBottom": "18px"}),
@@ -426,6 +452,11 @@ def build_app() -> Dash:
                          style={"width": "180px", "display": "inline-block"}),
                 html.Span("(display only)", style={"color": "#888", "fontSize": "0.85em"}),
             ], style={"marginTop": "6px", "alignItems": "center"}),
+            html.Div([
+                html.Label("colormap "),
+                dcc.Dropdown(id="canvas-cmap", value="greys_r", options=_CMAPS,
+                             style={"display": "inline-block", "width": "240px"}),
+            ], style={"marginTop": "6px", "alignItems": "center"}),
         ], style={"marginBottom": "10px"}),
         html.Div(id="canvas", tabIndex=0,
                  style={"position": "relative", "overflow": "auto", "border": "1px solid #444",
@@ -441,10 +472,10 @@ def build_app() -> Dash:
             # searchable line picker: type an element (e.g. "Pb") to filter the
             # dropdown, pick a line -> its keV fills the free keV field below;
             # the keV field stays hand-editable (e.g. 11.52333).
-            dcc.Input(id="line-search", type="text", placeholder="cerca es. Pb",
-                      style={"width": "7rem", "display": "inline-block",
+            dcc.Input(id="line-search", type="text", placeholder="cerca elemento (es. Pb)",
+                      style={"width": "8rem", "display": "inline-block",
                              "color": _INPUT_TEXT}),
-            dcc.Dropdown(id="line-dl", options=line_options,
+            dcc.Dropdown(id="line-dl", options=_LINE_OPTIONS,
                          placeholder="total counts (no window)",
                          style={"display": "inline-block", "width": "260px",
                                  "marginLeft": "8px"}),
@@ -455,7 +486,8 @@ def build_app() -> Dash:
                              "color": _INPUT_TEXT}),
             dcc.Input(id="win-width", type="number", value=0.02, step=0.005, min=0.001,
                       style={"width": "6rem", "display": "inline-block", "marginLeft": "8px"}),
-            html.Span(" keV window", style={"color": "#888", "fontSize": "0.85em"}),
+            html.Span(" keV window (± half-width around the center)",
+                      style={"color": "#888", "fontSize": "0.85em"}),
         ], style={"marginTop": "10px", "alignItems": "center"}),
         ], open=True),
 
@@ -743,15 +775,48 @@ def build_app() -> Dash:
     def _line_filter(q):
         q = (q or "").strip().lower()
         if not q:
-            return line_options
-        return [o for o in line_options if q in o["label"].lower()]
+            return _LINE_OPTIONS
+        return [o for o in _LINE_OPTIONS if q in o["label"].lower()]
 
     @app.callback(Output("win-center", "value"), Input("line-dl", "value"))
     def _line_to_kev(line):
         if line is None:
             return no_update  # clearing the picker must not wipe a free keV
-        v = line_values.get(line)
+        v = _LINE_VALUES.get(line)
         return None if v is None else f"{v:.10g}"
+
+    # ---------------- stage 3: line picker for reference points (per tile) ----
+    @app.callback(Output({"type": "ref-line-dl", "index": ALL}, "options"),
+                  Input({"type": "ref-search", "index": ALL}, "value"))
+    def _ref_line_filter(searches):
+        out = []
+        for q in searches:
+            q = (q or "").strip().lower()
+            out.append([o for o in _LINE_OPTIONS if q in o["label"].lower()] if q
+                       else list(_LINE_OPTIONS))
+        return out
+
+    @app.callback(Output({"type": "ref-e-in", "index": ALL}, "value"),
+                  Input({"type": "ref-line-dl", "index": ALL}, "value"))
+    def _ref_line_to_kev(lines):
+        ctx = callback_context
+        idx = None
+        for t in (ctx.triggered or []):
+            d = _match_id(t["prop_id"], "ref-line-dl")
+            if d:
+                idx = d["index"]
+        out = [no_update] * len(lines)
+        if idx is not None:
+            v = _LINE_VALUES.get(lines[idx])  # None = picker cleared -> no wipe
+            if v is not None:
+                out[idx] = f"{v:.10g}"
+        return out
+
+    # ---------------- stage 4: click a tile image -> select it ---------------
+    @app.callback(Output("sel-tile", "value"), Input("select-queue-in", "value"))
+    def _select_queue(v):
+        v = (v or "").split(":")[0].strip()
+        return int(v) if v.isdigit() else no_update
 
     # -------------------------------------------- stage 4: window + canvas paint
     @app.callback(Output("window-ver", "data"),
@@ -762,7 +827,7 @@ def build_app() -> Dash:
         # the free keV field wins; picking an element just fills it
         e = _num(center)
         if e is None:
-            e = line_values.get(line)
+            e = _LINE_VALUES.get(line)
         line_name = line if line else ("custom" if e is not None else None)
         w = _num(width) or 0.02
         out = logic.set_window(s, line_name, e, w if e is not None else None)
@@ -774,13 +839,13 @@ def build_app() -> Dash:
                    Output("canvas", "data-selected")],
                   [Input("token", "data"), Input("transforms", "data"),
                    Input("zoom", "value"), Input("window-ver", "data"),
-                   Input("sel-tile", "value")])
-    def _paint(token, transforms, zoom, ver, selected):
+                   Input("sel-tile", "value"), Input("canvas-cmap", "value")])
+    def _paint(token, transforms, zoom, ver, selected, cmap):
         s = _session(token)
         if not s.align_ready:
             return no_update, no_update
         return _canvas_children(s, token, transforms or {}, float(zoom), selected,
-                                int(ver or 0)), selected
+                                int(ver or 0), cmap or "greys_r"), selected
 
     # ------------------------------------------------------------------ export
     # The output FORMAT is derived from the output path's extension (the
@@ -855,6 +920,12 @@ def build_app() -> Dash:
                 img = np.zeros_like(total_map(counts))
         else:
             img = total_map(counts)
+        cmap = request.args.get("cmap") or "greys_r"
+        if cmap != "greys_r":
+            try:
+                img = cmap_lut(cmap)[img]  # u8 0..255 -> RGB LUT
+            except ValueError:
+                pass  # unknown name: stay grey (never 500)
         return Response(write_png(img), content_type="image/png",
                         headers={"Cache-Control": "no-store"})
 
@@ -888,21 +959,39 @@ _CANVAS_JS = r"""
     canvas.dataset.bound = '1';
     var drag = null;
     function zoomOf(img) { return +img.dataset.zoom || 1; }
-    function queue(i, x, y) {
-      var inp = document.getElementById('transform-queue-in');
-      if (!inp) return;
-      inp.value = JSON.stringify({i: i, x: x, y: y, n: Date.now()});
-      inp.dispatchEvent(new Event('input', {bubbles: true}));
-    }
+    // Commit a tile position. The Dash 4.5 renderer ignores synthetic
+        // dispatchEvent('input') (isTrusted path), so call the input's React
+        // onChange directly — the same handler real typing goes through.
+        function setPropValue(id, val) {
+            var el = document.getElementById(id);
+            if (!el) return;
+            var key = Object.keys(el).find(function (k) {
+                return k.indexOf('__reactProps$') === 0;
+            });
+            if (key && el[key] && el[key].onChange) {
+                el.value = val;
+                el[key].onChange({target: el});
+                return;
+            }
+            el.value = val;  // fallback for older Dash builds
+            el.dispatchEvent(new Event('input', {bubbles:true}));
+        }
+        function queue(i, x, y) {
+            setPropValue('transform-queue-in',
+                         JSON.stringify({i:i, x:x, y:y, n: Date.now()}));
+        }
     canvas.addEventListener('pointerdown', function (ev) {
       var img = ev.target.closest ? ev.target.closest('img[data-i]') : null;
       if (!img) return;
       ev.preventDefault();
-      drag = {img: img, sx: ev.clientX, sy: ev.clientY,
+      drag = {img: img, sx: ev.clientX, sy: ev.clientY, moved: false,
               x: +img.dataset.x, y: +img.dataset.y, zoom: zoomOf(img)};
     });
     canvas.addEventListener('pointermove', function (ev) {
       if (!drag) return;
+      if (Math.abs(ev.clientX - drag.sx) + Math.abs(ev.clientY - drag.sy) > 5) {
+        drag.moved = true;
+      }
       var nx = drag.x + (ev.clientX - drag.sx) / drag.zoom;
       var ny = drag.y + (ev.clientY - drag.sy) / drag.zoom;
       drag.img.style.left = (nx * drag.zoom) + 'px';
@@ -910,6 +999,7 @@ _CANVAS_JS = r"""
     });
     canvas.addEventListener('pointerup', function () {
       if (!drag) return;
+      var moved = drag.moved;
       var img = drag.img;
       var nx = Math.round(parseFloat(img.style.left) / drag.zoom);
       var ny = Math.round(parseFloat(img.style.top) / drag.zoom);
@@ -919,7 +1009,12 @@ _CANVAS_JS = r"""
       img.dataset.x = nx; img.dataset.y = ny;
       img.style.left = (nx * z) + 'px';
       img.style.top = (ny * z) + 'px';
-      queue(i, nx, ny);
+      if (moved) {
+        queue(i, nx, ny);
+      } else {
+        // a plain click (no movement) selects the tile: fills sel-tile
+        setPropValue('select-queue-in', i + ':' + Date.now());
+      }
     });
     canvas.addEventListener('keydown', function (ev) {
       var sel = canvas.dataset.selected;
