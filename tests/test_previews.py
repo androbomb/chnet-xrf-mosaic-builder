@@ -76,3 +76,28 @@ def test_spectrum_blocksummed_preserves_counts():
     assert y.sum() == counts.sum()
     # x labels are mean energies of each channel block -> strictly increasing
     assert np.all(np.diff(x) > 0)
+
+
+def test_window_weights_fractional_boundaries():
+    # m=1, q=0 -> bin centres 0..99, edges -0.5, 0.5, ..., 99.5
+    # window [10, 20) covers bin 10 (half), 11..19 (full), 20 (half)
+    w = previews.window_weights(100, 10.0, 20.0, m=1.0, q=0.0)
+    assert w.shape == (100,)
+    assert w[10] == 0.5 and w[20] == 0.5
+    assert np.all(w[11:20] == 1.0)
+    assert w[:10].sum() == 0.0 and w[21:].sum() == 0.0
+    assert w.sum() == 10.0
+
+
+def test_window_weights_full_range_all_ones():
+    w = previews.window_weights(64, -0.5, 63.5, m=1.0, q=0.0)
+    assert np.all(w == 1.0)
+
+
+def test_window_weights_energy_grid_branch():
+    energy = 0.5 + 0.01 * np.arange(100)  # bin 0 extent 0.495-0.505, bin 1 0.505-0.515
+    w = previews.window_weights(100, 0.505, 0.515, energy=energy)
+    assert w.shape == (100,)
+    assert w[0] == 0.0  # shared edge point has zero measure
+    assert w[1] == 1.0  # bin 1 fully inside the window
+    assert w.sum() == 1.0

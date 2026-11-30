@@ -1,8 +1,7 @@
-"""Scaffold test for the rewritten M4 Dash app (four stages, no accordion).
+"""Scaffold test for the M4 Dash app (four stages + export as <details>
+accordions, open by default; stage-driven layout).
 
-The original scaffold (a four-section accordion) was replaced by the
-stage-driven layout; these tests pin the invariants that matter for the
-rest of the codebase instead.
+These tests pin the invariants that matter for the rest of the codebase.
 """
 import pytest
 
@@ -74,6 +73,65 @@ def test_stage3_map_controls_present():
     ids = _layout_ids()
     for cid in ("map-cmap", "map-min", "map-max"):
         assert cid in ids, f"missing map display control {cid}"
+
+
+def test_sections_are_open_by_default_accordions():
+    """Each stage section is a native <details> (collapsible from the UI),
+    open by default so first paint is unchanged."""
+    from dash import html as dhtml
+    # walk the component-instance tree (Dash 4.5 to_plotly_json() stringifies
+    # children, so it cannot be walked as a dict tree)
+    found = []
+    stack = [build_app().layout]
+    while stack:
+        n = stack.pop()
+        if n is None:
+            continue
+        if isinstance(n, dhtml.Details):
+            found.append(n.open)
+        ch = getattr(n, "children", None)
+        if ch is None:
+            continue
+        if isinstance(ch, (list, tuple)):
+            stack.extend(ch)
+        else:
+            stack.append(ch)
+    assert len(found) == 5, f"expected 5 accordion sections, found {len(found)}"
+    assert all(open_ for open_ in found), "sections must start open"
+
+
+def _raw_callback(app, key):
+    """The raw function behind a registered Dash callback (unwrapped)."""
+    cb = app.callback_map[key]["callback"]
+    return getattr(cb, "__wrapped__", cb)
+
+
+def test_line_picker_search_and_free_kev_inputs_present():
+    ids = _layout_ids()
+    for cid in ("line-search", "line-dl", "win-center", "win-width"):
+        assert cid in ids, f"missing line picker control {cid}"
+
+
+def test_line_filter_callback():
+    app = build_app()
+    cb = _raw_callback(app, "line-dl.options")
+    all_opts = cb(None)
+    assert len(all_opts) > 300, "XRFlines should list hundreds of lines"
+    pb = cb("Pb")
+    assert pb, "searching 'Pb' should match Pb lines"
+    assert all("Pb" in o["label"] for o in pb)
+    assert any(o["value"] == "Pb (La)" for o in pb)
+    assert cb("zzzz-nosuch-element") == []
+    assert cb("  pb ") == pb, "search must be case-insensitive + trimmed"
+
+
+def test_line_to_kev_callback():
+    app = build_app()
+    from dash import no_update
+    cb = _raw_callback(app, "win-center.value")
+    assert cb(None) is no_update  # clearing the picker keeps a free keV
+    v = cb("Pb (La)")
+    assert v is not None and float(v) == pytest.approx(10.551)
 
 
 def test_num_parsing():

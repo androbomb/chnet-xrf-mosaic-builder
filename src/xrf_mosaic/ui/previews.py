@@ -78,7 +78,11 @@ def window_weights(n_bins: int, lo: float, hi: float,
     if c.shape != (n_bins,) or not np.all(np.diff(c) > 0):
         raise ValueError("Energy grid must have one increasing value per bin")
     mid = (c[:-1] + c[1:]) / 2
-    edges = np.concatenate([[c[0] - (mid[0] - c[0]), mid, c[-1] + (c[-1] - mid[-1])]])
+    # scalars must be wrapped in their own arrays: np.concatenate of
+    # [scalar, array, scalar] raises under numpy>=2 (inhomogeneous shape)
+    edges = np.concatenate(
+        [[c[0] - (mid[0] - c[0])], mid, [c[-1] + (c[-1] - mid[-1])]]
+    )
     lo_e, hi_e = edges[:-1], edges[1:]
     ov = np.maximum(0.0, np.minimum(hi_e, hi) - np.maximum(lo_e, lo))
     width = hi_e - lo_e

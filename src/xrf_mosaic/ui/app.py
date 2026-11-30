@@ -48,6 +48,9 @@ _CMAPS = [
     {"label": "viridis", "value": "Viridis"},
 ]
 
+# <summary> header for the section accordions (native <details>, open by default)
+_SUMMARY_STYLE = {"fontSize": "1.35rem", "fontWeight": 700, "cursor": "pointer"}
+
 
 def _num(v):
     """Input value -> float or None (empty/None/NaN -> None)."""
@@ -217,7 +220,10 @@ def _tile_row(i: int, info: dict, cube,
                     html.Button("add point", id={"type": "ref-add", "index": i}, n_clicks=0),
                     html.Button("clear", id={"type": "ref-clear", "index": i}, n_clicks=0),
                 ], style={"marginBottom": "4px", "alignItems": "center"}),
-                html.Div(id={"type": "ref-rows", "index": i}, style={"marginBottom": "4px"}),
+                # minHeight reserves one chip row: adding reference points (chips appear as
+                # text) must not push the rows below (layout shift, 2026-11-30).
+                html.Div(id={"type": "ref-rows", "index": i},
+                         style={"marginBottom": "4px", "minHeight": "30px"}),
                 dcc.Store(id={"type": "ref-points", "index": i}, data=[]),
                 html.Div([
                     html.Button("Apply calibration", id={"type": "apply-cal", "index": i},
@@ -226,8 +232,11 @@ def _tile_row(i: int, info: dict, cube,
                               figure=_spectrum_figure(cube, info["m"], info["q"]),
                               config={"displayModeBar": False}),
                 ], style={"alignItems": "center"}),
+                # block + minHeight: the status text appearing after Apply must not add a new
+                # line and shift the rows below (layout shift, 2026-11-30).
                 html.Span(id={"type": "cal-status", "index": i},
-                          style={"marginLeft": "10px", "color": "#9cf"}),
+                          style={"marginLeft": "10px", "color": "#9cf",
+                                 "display": "block", "minHeight": "1.4em"}),
             ]),
         ], style={"display": "flex", "gap": "16px", "alignItems": "flex-start", "flexWrap": "wrap"}),
     ]
@@ -315,7 +324,10 @@ def build_app() -> Dash:
                  style={"color": "#888", "marginBottom": "18px"}),
 
         # ---------------- stage 1: data access ----------------
-        html.H2("1 · Data access"),
+        # Sections are native <details> accordions (open by default): the user
+        # collapses a stage from the UI to shorten the page (request 2026-11-30).
+        html.Details([
+            html.Summary("1 · Data access", style=_SUMMARY_STYLE),
         html.Div([
             html.Div([
                 html.Label("Local directory (server path):"),
@@ -335,9 +347,11 @@ def build_app() -> Dash:
         ]),
         html.Div(id="fetch-alert", style={"margin": "8px 0"}),
         html.Div(id="file-list"),
+        ], open=True),
 
         # ---------------- stage 2: open selected ----------------
-        html.H2("2 · Open selected data"),
+        html.Details([
+            html.Summary("2 · Open selected data", style=_SUMMARY_STYLE),
         html.Div([
             html.Button("Open selected data", id="open-btn", n_clicks=0, disabled=True),
             html.Span(" (remote files download to a server temp dir; per-file errors are listed)",
@@ -345,9 +359,11 @@ def build_app() -> Dash:
         ]),
         html.Div(id="open-alert", style={"margin": "8px 0"}),
         html.Div(id="cube-list"),
+        ], open=True),
 
         # ---------------- stage 3: calibration ----------------
-        html.H2("3 · Calibration"),
+        html.Details([
+            html.Summary("3 · Calibration", style=_SUMMARY_STYLE),
         html.Div([
             html.Span(id="cal-badge", style={"marginRight": "14px", "color": "#6c6"}),
             html.Button("Align maps", id="align-btn", n_clicks=0, disabled=True),
@@ -369,11 +385,15 @@ def build_app() -> Dash:
                       style={"width": "6rem", "display": "inline-block"}),
             html.Span("(min/max in counts)", style={"color": "#888", "fontSize": "0.85em"}),
         ], style={"margin": "8px 0", "alignItems": "center"}),
-        html.Div(id="align-alert", style={"margin": "8px 0"}),
+        # one reserved line: an Align error text appearing here must not push
+        # the calibration rows below (layout shift, request 2026-11-30)
+        html.Div(id="align-alert", style={"margin": "8px 0", "minHeight": "1.4em"}),
         html.Div(id="cal-rows"),
+        ], open=True),
 
         # ---------------- stage 4: alignment ----------------
-        html.H2("4 · Alignment"),
+        html.Details([
+            html.Summary("4 · Alignment", style=_SUMMARY_STYLE),
         html.Div(id="align-note", style={"color": "#fc6"}),
         html.Div([
             html.Div([
@@ -418,16 +438,30 @@ def build_app() -> Dash:
                  style={"color": "#888", "fontSize": "0.85em"}),
         html.Div([
             html.Label("preview window: "),
+            # searchable line picker: type an element (e.g. "Pb") to filter the
+            # dropdown, pick a line -> its keV fills the free keV field below;
+            # the keV field stays hand-editable (e.g. 11.52333).
+            dcc.Input(id="line-search", type="text", placeholder="cerca es. Pb",
+                      style={"width": "7rem", "display": "inline-block",
+                             "color": _INPUT_TEXT}),
             dcc.Dropdown(id="line-dl", options=line_options,
                          placeholder="total counts (no window)",
-                         style={"display": "inline-block", "width": "260px"}),
+                         style={"display": "inline-block", "width": "260px",
+                                 "marginLeft": "8px"}),
+            html.Label("  keV: "),
+            dcc.Input(id="win-center", type="text",
+                      placeholder="keV (libero, es. 11.52333)",
+                      style={"width": "8rem", "display": "inline-block",
+                             "color": _INPUT_TEXT}),
             dcc.Input(id="win-width", type="number", value=0.02, step=0.005, min=0.001,
-                      style={"width": "7rem", "display": "inline-block", "marginLeft": "8px"}),
+                      style={"width": "6rem", "display": "inline-block", "marginLeft": "8px"}),
             html.Span(" keV window", style={"color": "#888", "fontSize": "0.85em"}),
-        ], style={"marginTop": "10px"}),
+        ], style={"marginTop": "10px", "alignItems": "center"}),
+        ], open=True),
 
         # ---------------- export ----------------
-        html.H2("Export"),
+        html.Details([
+            html.Summary("Export", style=_SUMMARY_STYLE),
         html.Div([
             dcc.RadioItems(id="out-fmt", value="ome", style={"display": "inline-block"},
                            labelStyle=_LBL,
@@ -441,6 +475,7 @@ def build_app() -> Dash:
                         style={"marginLeft": "12px"}),
         ], style={"marginTop": "16px"}),
         html.Div(id="export-alert", style={"margin": "8px 0"}),
+        ], open=True),
         ], style={"maxWidth": "1100px", "margin": "0 auto", "padding": "12px",
                   "fontFamily": "system-ui, sans-serif", "color": "#eee"}),
     ], style={"backgroundColor": "#111", "minHeight": "100vh",
@@ -703,13 +738,34 @@ def build_app() -> Dash:
         new_transforms[str(i)] = t
         return new_transforms, _ctl_status(i, t)
 
+    # ---------------- stage 4: line picker (search -> dropdown -> keV) -----------
+    @app.callback(Output("line-dl", "options"), Input("line-search", "value"))
+    def _line_filter(q):
+        q = (q or "").strip().lower()
+        if not q:
+            return line_options
+        return [o for o in line_options if q in o["label"].lower()]
+
+    @app.callback(Output("win-center", "value"), Input("line-dl", "value"))
+    def _line_to_kev(line):
+        if line is None:
+            return no_update  # clearing the picker must not wipe a free keV
+        v = line_values.get(line)
+        return None if v is None else f"{v:.10g}"
+
     # -------------------------------------------- stage 4: window + canvas paint
     @app.callback(Output("window-ver", "data"),
-                  [Input("token", "data"), Input("line-dl", "value"), Input("win-width", "value")])
-    def _window(token, line, width):
+                  [Input("token", "data"), Input("line-dl", "value"),
+                   Input("win-center", "value"), Input("win-width", "value")])
+    def _window(token, line, center, width):
         s = _session(token)
-        e = line_values.get(line) if line else None
-        out = logic.set_window(s, line, e, float(width) if line else None)
+        # the free keV field wins; picking an element just fills it
+        e = _num(center)
+        if e is None:
+            e = line_values.get(line)
+        line_name = line if line else ("custom" if e is not None else None)
+        w = _num(width) or 0.02
+        out = logic.set_window(s, line_name, e, w if e is not None else None)
         if out["status"] == "error":
             return no_update
         return s.window_ver
@@ -786,11 +842,17 @@ def build_app() -> Dash:
             counts = counts[::-1]
         if request.args.get("kind") == "line" and s.window and s.window[1] is not None:
             _, e, w = s.window
-            if cube.energy is not None:
-                img = line_map(counts, e - w / 2, e + w / 2, energy=cube.energy)
-            else:
-                img = line_map(counts, e - w / 2, e + w / 2,
-                               m=s.cal[i]["m"], q=s.cal[i]["q"])
+            try:
+                if cube.energy is not None:
+                    img = line_map(counts, e - w / 2, e + w / 2,
+                                   energy=cube.energy)
+                else:
+                    img = line_map(counts, e - w / 2, e + w / 2,
+                                   m=s.cal[i]["m"], q=s.cal[i]["q"])
+            except ValueError:
+                # window outside the cube's energy range -> blank preview
+                # (no signal there); do not 500 and break the canvas
+                img = np.zeros_like(total_map(counts))
         else:
             img = total_map(counts)
         return Response(write_png(img), content_type="image/png",
