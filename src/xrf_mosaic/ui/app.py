@@ -16,10 +16,10 @@ from __future__ import annotations
 
 import json
 import re
-from pathlib import Path
 
 import numpy as np
 import plotly.graph_objects as go
+import dash_bootstrap_components as dbc
 from dash import ALL, Dash, Input, Output, State, callback_context, dcc, html, no_update
 from flask import Response, request
 
@@ -50,8 +50,37 @@ _CMAPS = [
     {"label": "viridis", "value": "Viridis"},
 ]
 
-# <summary> header for the section accordions (native <details>, open by default)
-_SUMMARY_STYLE = {"fontSize": "1.35rem", "fontWeight": 700, "cursor": "pointer"}
+# Stage headers are dbc.Accordion headers (dash-bootstrap, 2026-12-01).
+
+
+def _svg_data_uri(inner: str, size: int = 20, stroke: str = "#e8e8e8") -> str:
+    """Tiny inline icon as an img data-URI (stdlib only, no assets)."""
+    from urllib.parse import quote
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" '
+           f'viewBox="0 0 24 24" fill="none" stroke="{stroke}" stroke-width="2" '
+           f'stroke-linecap="round" stroke-linejoin="round">{inner}</svg>')
+    return "data:image/svg+xml;charset=utf-8," + quote(svg, safe="")
+
+
+# Rotate icons with arrows (lucide rotate-cw / rotate-ccw paths).
+_ROT_CW = _svg_data_uri(
+    '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>')
+_ROT_CCW = _svg_data_uri(
+    '<path d="M3 12a9 9 0 1 0 9-9c-2.52 0-4.93 1-6.74 2.74L3 8"/><path d="M3 3v5h5"/>')
+
+
+def _selected_list(selected) -> list:
+    """sel-tile value -> list of tile indices (multi-select, 2026-12-01)."""
+    if selected is None:
+        return []
+    vals = selected if isinstance(selected, (list, tuple, set)) else [selected]
+    out = []
+    for v in vals:
+        try:
+            out.append(int(v))
+        except (TypeError, ValueError):
+            pass
+    return out
 
 # XRF line list, shared by both pickers (stage-3 reference points, stage-4
 # preview window); loaded once at import.
@@ -222,14 +251,13 @@ def _tile_row(i: int, info: dict, cube,
                               min=0, step=1, placeholder="channel",
                               style={"width": "6.5rem", "display": "inline-block",
                                      "color": _INPUT_TEXT}),
-                    # searchable line picker (same UX as the stage-4 one):
-                    # type "Pb" -> pick "Pb (La)" -> the keV fills the input right of it
-                    dcc.Input(id={"type": "ref-search", "index": i}, type="text",
-                              placeholder="cerca elemento (es. Pb)",
-                              style={"width": "7rem", "display": "inline-block",
-                                     "marginLeft": "6px", "color": _INPUT_TEXT}),
+                    # Searchable line picker (built-in menu search: type "Pb"
+                    # inside the dropdown -> pick a line -> its keV fills the
+                    # input right of it). The separate "cerca elemento" text
+                    # field was redundant and removed (request 2026-12-01).
                     dcc.Dropdown(id={"type": "ref-line-dl", "index": i},
-                                 options=_LINE_OPTIONS, placeholder="linea",
+                                 options=_LINE_OPTIONS,
+                                 placeholder="cerca linea (es. Pb)",
                                  style={"display": "inline-block", "width": "190px",
                                         "marginLeft": "4px"}),
                     dcc.Input(id={"type": "ref-e-in", "index": i}, type="text",
@@ -271,6 +299,7 @@ def _canvas_children(s, token: str, transforms: dict, zoom: float,
                      selected, ver: int, cmap: str = "greys_r") -> list:
     if not s.align_ready or not s.tiles:
         return []
+    sel = _selected_list(selected)
     kind = "line" if (s.window and s.window[1] is not None) else "total"
     out = []
     for i, t in enumerate(s.tiles):
@@ -292,7 +321,8 @@ def _canvas_children(s, token: str, transforms: dict, zoom: float,
                    "opacity": tr.get("opacity", 1.0),
                    "display": "block" if tr.get("visible", True) else "none",
                    "cursor": "move", "imageRendering": "pixelated",
-                   "outline": "2px solid #4af" if selected == i else "none"},
+                   "zIndex": int(tr.get("z", 0)),
+                   "outline": "2px solid #4af" if i in sel else "none"},
             **{"data-i": i, "data-x": tr["x"], "data-y": tr["y"],
                "data-w": w, "data-h": h, "data-zoom": zoom},
         ))
@@ -300,7 +330,7 @@ def _canvas_children(s, token: str, transforms: dict, zoom: float,
 
 
 def build_app() -> Dash:
-    app = Dash(__name__)
+    app = Dash(__name__, external_stylesheets=[dbc.themes.DARKLY])
     app.title = "CHNet XRF Mosaic Builder"
     # The canvas JS must run in the PAGE (head), not as a layout child:
     # script elements inserted by the Dash renderer do not execute. The
@@ -319,6 +349,20 @@ def build_app() -> Dash:
         # Dash 2.11 mounts under #react-entry-point (there is no #root).
         '#react-entry-point input, #react-entry-point select, '
         '#react-entry-point textarea { color: ' + _INPUT_TEXT + ' !important; }'
+        # Dash 4.5 dcc.Dropdown (react-select): the selected value used to
+        # render near-white text on the white control — force dark text
+        # (readability rule, 2026-12-01). Document-level on purpose: the
+        # options menu is portaled to <body>, outside #react-entry-point.
+        '.dash-dropdown, .dash-dropdown-value, .dash-dropdown-value-item, '
+        '.dash-dropdown-search input { color: ' + _INPUT_TEXT + ' !important; }'
+        '.dash-dropdown-placeholder { color: #5a6b7a !important; }'
+        '.dash-dropdown-option { color: ' + _INPUT_TEXT + ' !important; }'
+        '.dash-dropdown-option:hover, .dash-dropdown-option:focus { '
+        'background-color: #cfe2ee !important; }'
+        '.dash-dropdown-option[data-state="selected"], '
+        '.dash-dropdown-option[aria-selected="true"] { '
+        'background-color: #a5c9e0 !important; }'
+        '.dash-dropdown-clear, .dash-dropdown-action-button { color: #445 !important; }'
         '</style>\n'
         '    <script>\n' + _CANVAS_JS + '\n    </script>\n'
         '</head>\n<body>\n'
@@ -349,11 +393,13 @@ def build_app() -> Dash:
         html.Div("credentials stay server-side · cube/output cap 1 GiB",
                  style={"color": "#888", "marginBottom": "18px"}),
 
-        # ---------------- stage 1: data access ----------------
-        # Sections are native <details> accordions (open by default): the user
-        # collapses a stage from the UI to shorten the page (request 2026-11-30).
-        html.Details([
-            html.Summary("1 · Data access", style=_SUMMARY_STYLE),
+        # Five stages as a dbc.Accordion (dash-bootstrap, 2026-12-01): each
+        # section is collapsible from the UI, all open by default; a
+        # dcc.Loading spinner covers the accordion while a stage callback
+        # is running.
+        dcc.Loading(
+        dbc.Accordion([
+        dbc.AccordionItem([
         html.Div([
             html.Div([
                 html.Label("Local directory (server path):"),
@@ -373,11 +419,10 @@ def build_app() -> Dash:
         ]),
         html.Div(id="fetch-alert", style={"margin": "8px 0"}),
         html.Div(id="file-list"),
-        ], open=True),
+        ], title="1 · Data access", item_id="st1"),
 
         # ---------------- stage 2: open selected ----------------
-        html.Details([
-            html.Summary("2 · Open selected data", style=_SUMMARY_STYLE),
+        dbc.AccordionItem([
         html.Div([
             html.Button("Open selected data", id="open-btn", n_clicks=0, disabled=True),
             html.Span(" (remote files download to a server temp dir; per-file errors are listed)",
@@ -385,11 +430,10 @@ def build_app() -> Dash:
         ]),
         html.Div(id="open-alert", style={"margin": "8px 0"}),
         html.Div(id="cube-list"),
-        ], open=True),
+        ], title="2 · Open selected data", item_id="st2"),
 
         # ---------------- stage 3: calibration ----------------
-        html.Details([
-            html.Summary("3 · Calibration", style=_SUMMARY_STYLE),
+        dbc.AccordionItem([
         html.Div([
             html.Span(id="cal-badge", style={"marginRight": "14px", "color": "#6c6"}),
             html.Button("Align maps", id="align-btn", n_clicks=0, disabled=True),
@@ -415,16 +459,15 @@ def build_app() -> Dash:
         # the calibration rows below (layout shift, request 2026-11-30)
         html.Div(id="align-alert", style={"margin": "8px 0", "minHeight": "1.4em"}),
         html.Div(id="cal-rows"),
-        ], open=True),
+        ], title="3 · Calibration", item_id="st3"),
 
         # ---------------- stage 4: alignment ----------------
-        html.Details([
-            html.Summary("4 · Alignment", style=_SUMMARY_STYLE),
+        dbc.AccordionItem([
         html.Div(id="align-note", style={"color": "#fc6"}),
         html.Div([
             html.Div([
-                html.Label("tile: "),
-                dcc.Dropdown(id="sel-tile", options=[], value=None,
+                html.Label("tile (ctrl/shift+click sul canvas per multi-select): "),
+                dcc.Dropdown(id="sel-tile", options=[], value=None, multi=True,
                              style={"display": "inline-block", "width": "260px"}),
             ]),
             html.Div([
@@ -432,9 +475,20 @@ def build_app() -> Dash:
                 html.Button("→", id="nudge-right", n_clicks=0),
                 html.Button("↑", id="nudge-up", n_clicks=0),
                 html.Button("↓", id="nudge-down", n_clicks=0),
-                html.Button("rotate 90°", id="rot-btn", n_clicks=0),
+                # rotation with arrow icons (2026-12-01)
+                html.Button(html.Img(src=_ROT_CW, alt=""), id="rot-cw-btn", n_clicks=0,
+                            title="gira 90° orario",
+                            style={"padding": "2px 6px", "lineHeight": "0"}),
+                html.Button(html.Img(src=_ROT_CCW, alt=""), id="rot-ccw-btn", n_clicks=0,
+                            title="gira 90° antiorario",
+                            style={"padding": "2px 6px", "lineHeight": "0"}),
                 html.Button("flip x", id="flipx-btn", n_clicks=0),
                 html.Button("flip y", id="flipy-btn", n_clicks=0),
+                # z-order of the selected tile(s) (2026-12-01)
+                html.Button("▲ sopra", id="z-up-btn", n_clicks=0,
+                            title="porta in primo piano"),
+                html.Button("▼ sotto", id="z-down-btn", n_clicks=0,
+                            title="manda in secondo piano"),
                 html.Button("reset", id="reset-btn", n_clicks=0),
             ], style={"marginTop": "6px"}),
             html.Div([
@@ -463,7 +517,8 @@ def build_app() -> Dash:
                         "width": "100%", "minHeight": "420px", "maxHeight": "640px",
                         "background": "#0d0d0d"}),
         html.Div(id="canvas-status", style={"margin": "6px 0", "color": "#9cf"}),
-        html.Div("drag tiles with the mouse; arrow keys nudge the selected tile (Shift = 10 px); "
+        html.Div("drag tiles with the mouse; click selects, ctrl/shift+click multi-selects; "
+                 "arrow keys nudge the selected tile(s) (Shift = 10 px); "
                  "releases snap to integer pixels. Initial positions are a visual cascade, "
                  "not registration — place tiles exactly.",
                  style={"color": "#888", "fontSize": "0.85em"}),
@@ -489,11 +544,10 @@ def build_app() -> Dash:
             html.Span(" keV window (± half-width around the center)",
                       style={"color": "#888", "fontSize": "0.85em"}),
         ], style={"marginTop": "10px", "alignItems": "center"}),
-        ], open=True),
+        ], title="4 · Alignment", item_id="st4"),
 
         # ---------------- export ----------------
-        html.Details([
-            html.Summary("Export", style=_SUMMARY_STYLE),
+        dbc.AccordionItem([
         html.Div([
             dcc.RadioItems(id="out-fmt", value="ome", style={"display": "inline-block"},
                            labelStyle=_LBL,
@@ -501,13 +555,18 @@ def build_app() -> Dash:
                 {"label": " ome", "value": "ome"}, {"label": " npz", "value": "npz"},
                 {"label": " h5", "value": "h5"}, {"label": " fits", "value": "fits"}]),
             html.Span(" (fits output = float32)", style={"color": "#888", "fontSize": "0.85em"}),
-            dcc.Input(id="out-path", type="text", placeholder="mosaic.ome.tif",
-                      style={"width": "26rem", "display": "inline-block", "marginLeft": "12px"}),
+            # The extension is owned by the code from the chosen format
+            # (logic.final_output_path, 2026-12-01): base name only here.
+            dcc.Input(id="out-name", type="text", placeholder="mosaic",
+                      style={"width": "20rem", "display": "inline-block", "marginLeft": "12px",
+                             "color": _INPUT_TEXT}),
             html.Button("Generate mosaic", id="gen-btn", n_clicks=0, disabled=True,
                         style={"marginLeft": "12px"}),
         ], style={"marginTop": "16px"}),
         html.Div(id="export-alert", style={"margin": "8px 0"}),
-        ], open=True),
+        ], title="Export", item_id="st5"),
+        ], active_item=["st1", "st2", "st3", "st4", "st5"], always_open=True),
+         type="circle", color=_ACCENT),
         ], style={"maxWidth": "1100px", "margin": "0 auto", "padding": "12px",
                   "fontFamily": "system-ui, sans-serif", "color": "#eee"}),
     ], style={"backgroundColor": "#111", "minHeight": "100vh",
@@ -711,14 +770,16 @@ def build_app() -> Dash:
     @app.callback([Output("transforms", "data"), Output("canvas-status", "children")],
                   [Input("nudge-left", "n_clicks"), Input("nudge-right", "n_clicks"),
                    Input("nudge-up", "n_clicks"), Input("nudge-down", "n_clicks"),
-                   Input("rot-btn", "n_clicks"), Input("flipx-btn", "n_clicks"),
-                   Input("flipy-btn", "n_clicks"), Input("reset-btn", "n_clicks"),
+                   Input("rot-cw-btn", "n_clicks"), Input("rot-ccw-btn", "n_clicks"),
+                   Input("flipx-btn", "n_clicks"), Input("flipy-btn", "n_clicks"),
+                   Input("z-up-btn", "n_clicks"), Input("z-down-btn", "n_clicks"),
+                   Input("reset-btn", "n_clicks"),
                    Input("opacity", "value"), Input("visible", "value"),
                    Input("transform-queue-in", "value")],
                   [State("token", "data"), State("sel-tile", "value"),
                    State("transforms", "data")])
-    def _ctl(nl, nr, nu, nd, nrot, nfx, nfy, nreset, opacity, visible, queue,
-             token, selected, transforms):
+    def _ctl(nl, nr, nu, nd, nrotcw, nrotccw, nfx, nfy, nzup, nzdown, nreset,
+             opacity, visible, queue, token, selected, transforms):
         ctx = callback_context
         if not ctx.triggered:
             return no_update, no_update
@@ -741,34 +802,52 @@ def build_app() -> Dash:
                 return new_transforms, _ctl_status(i, t)
             return no_update, no_update
 
-        if selected is None:
+        idxs = _selected_list(selected)
+        if not idxs:
             return no_update, no_update
-        i = int(selected)
-        cur = s.transforms.get(i)
-        if cur is None:
-            return no_update, no_update
-        patch = {}
-        if "nudge-left" in changed: patch = {"x": cur["x"] - 1}
-        elif "nudge-right" in changed: patch = {"x": cur["x"] + 1}
-        elif "nudge-up" in changed: patch = {"y": cur["y"] - 1}
-        elif "nudge-down" in changed: patch = {"y": cur["y"] + 1}
-        elif "rot-btn" in changed: patch = {"rot90": (cur["rot90"] + 1) % 4}
-        elif "flipx-btn" in changed: patch = {"flip_x": not cur["flip_x"]}
-        elif "flipy-btn" in changed: patch = {"flip_y": not cur["flip_y"]}
-        elif "reset-btn" in changed:
-            patch = {"x": i * logic.CASCADE_STEP, "y": i * logic.CASCADE_STEP,
-                     "rot90": 0, "flip_x": False, "flip_y": False}
-        elif "opacity" in changed: patch = {"opacity": float(opacity)}
-        elif "visible" in changed: patch = {"visible": bool(visible)}
-        if not patch:
-            return no_update, no_update
-        out = logic.set_transform(s, i, patch)
-        if out["status"] == "error":
-            return no_update, _alert(out["error"], "bad")
-        t = out["transform"]
         new_transforms = dict(transforms or {})
-        new_transforms[str(i)] = t
-        return new_transforms, _ctl_status(i, t)
+        last = None
+        for i in idxs:
+            cur = s.transforms.get(i)
+            if cur is None:
+                continue
+            if "nudge-left" in changed:
+                patch = {"x": cur["x"] - 1}
+            elif "nudge-right" in changed:
+                patch = {"x": cur["x"] + 1}
+            elif "nudge-up" in changed:
+                patch = {"y": cur["y"] - 1}
+            elif "nudge-down" in changed:
+                patch = {"y": cur["y"] + 1}
+            elif "rot-cw-btn" in changed:
+                patch = {"rot90": (cur["rot90"] + 3) % 4}  # screen-clockwise
+            elif "rot-ccw-btn" in changed:
+                patch = {"rot90": (cur["rot90"] + 1) % 4}  # screen-counter-clockwise
+            elif "flipx-btn" in changed:
+                patch = {"flip_x": not cur["flip_x"]}
+            elif "flipy-btn" in changed:
+                patch = {"flip_y": not cur["flip_y"]}
+            elif "z-up-btn" in changed:
+                patch = {"z": max(t.get("z", 0) for t in s.transforms.values()) + 1}
+            elif "z-down-btn" in changed:
+                patch = {"z": min(t.get("z", 0) for t in s.transforms.values()) - 1}
+            elif "reset-btn" in changed:
+                patch = {"x": i * logic.CASCADE_STEP, "y": i * logic.CASCADE_STEP,
+                         "rot90": 0, "flip_x": False, "flip_y": False}
+            elif "opacity" in changed:
+                patch = {"opacity": float(opacity)}
+            elif "visible" in changed:
+                patch = {"visible": bool(visible)}
+            else:
+                return no_update, no_update
+            out = logic.set_transform(s, i, patch)
+            if out["status"] == "error":
+                return no_update, _alert(out["error"], "bad")
+            new_transforms[str(i)] = out["transform"]
+            last = (i, out["transform"])
+        if last is None:
+            return no_update, no_update
+        return new_transforms, _ctl_status(last[0], last[1])
 
     # ---------------- stage 4: line picker (search -> dropdown -> keV) -----------
     @app.callback(Output("line-dl", "options"), Input("line-search", "value"))
@@ -786,16 +865,8 @@ def build_app() -> Dash:
         return None if v is None else f"{v:.10g}"
 
     # ---------------- stage 3: line picker for reference points (per tile) ----
-    @app.callback(Output({"type": "ref-line-dl", "index": ALL}, "options"),
-                  Input({"type": "ref-search", "index": ALL}, "value"))
-    def _ref_line_filter(searches):
-        out = []
-        for q in searches:
-            q = (q or "").strip().lower()
-            out.append([o for o in _LINE_OPTIONS if q in o["label"].lower()] if q
-                       else list(_LINE_OPTIONS))
-        return out
-
+    # (the separate "cerca elemento" field + its filter callback were removed
+    # 2026-12-01: the dropdown's built-in menu search already filters lines)
     @app.callback(Output({"type": "ref-e-in", "index": ALL}, "value"),
                   Input({"type": "ref-line-dl", "index": ALL}, "value"))
     def _ref_line_to_kev(lines):
@@ -812,11 +883,22 @@ def build_app() -> Dash:
                 out[idx] = f"{v:.10g}"
         return out
 
-    # ---------------- stage 4: click a tile image -> select it ---------------
-    @app.callback(Output("sel-tile", "value"), Input("select-queue-in", "value"))
-    def _select_queue(v):
-        v = (v or "").split(":")[0].strip()
-        return int(v) if v.isdigit() else no_update
+    # ---------------- stage 4: click a tile image -> (multi)select it --------
+    # JS sends "sel:i:nonce" (plain click -> single selection) or
+    # "tgl:i:nonce" (ctrl/shift+click -> toggle, 2026-12-01).
+    @app.callback(Output("sel-tile", "value"),
+                  [Input("select-queue-in", "value"), State("sel-tile", "value")])
+    def _select_queue(v, current):
+        parts = (v or "").split(":")
+        if len(parts) < 2 or not parts[1].strip().isdigit():
+            return no_update
+        i = int(parts[1].strip())
+        cur = _selected_list(current)
+        if parts[0].strip() not in ("sel", "tgl"):
+            return no_update  # stale/foreign queue payload
+        if parts[0].strip() == "tgl":
+            return [x for x in cur if x != i] + ([] if i in cur else [i])
+        return [i]
 
     # -------------------------------------------- stage 4: window + canvas paint
     @app.callback(Output("window-ver", "data"),
@@ -844,35 +926,26 @@ def build_app() -> Dash:
         s = _session(token)
         if not s.align_ready:
             return no_update, no_update
+        # data-selected: comma-joined indices (multi-select, 2026-12-01)
+        sel = _selected_list(selected)
+        sel_str = ",".join(str(i) for i in sel) if sel else None
         return _canvas_children(s, token, transforms or {}, float(zoom), selected,
-                                int(ver or 0), cmap or "greys_r"), selected
+                                int(ver or 0), cmap or "greys_r"), sel_str
 
     # ------------------------------------------------------------------ export
-    # The output FORMAT is derived from the output path's extension (the
-    # single source of truth — a file named .npz must contain NPZ); the
-    # radio items are synced for display only.
-    _EXT_FMT = {".ome.tif": "ome", ".ome.tiff": "ome", ".npz": "npz",
-                ".h5": "h5", ".hdf5": "h5", ".fits": "fits", ".fit": "fits"}
-
-    @app.callback(Output("out-fmt", "value"), Input("out-path", "value"))
-    def _sync_fmt(path):
-        if not path:
-            return no_update
-        ext = Path(path.strip()).suffix.lower()
-        return _EXT_FMT.get(ext, no_update)
-
+    # The extension is owned by the code from the chosen format
+    # (logic.final_output_path, 2026-12-01): the user types a base name only.
     @app.callback(Output("export-alert", "children"),
                   [Input("token", "data"), Input("gen-btn", "n_clicks")],
-                  [State("out-path", "value")])
-    def _generate(token, n, out_path):
+                  [State("out-fmt", "value"), State("out-name", "value")])
+    def _generate(token, n, fmt, name):
         if not n:
             return no_update
-        p = (out_path or "").strip() or "mosaic.ome.tif"
-        ext = Path(p).suffix.lower()
-        if ext not in _EXT_FMT:
-            return _alert(f"Unsupported output extension {ext!r} — use "
-                          ".ome.tif, .npz, .h5/.hdf5 or .fits/.fit", "bad")
-        out = logic.generate_mosaic(_session(token), _EXT_FMT[ext], p)
+        try:
+            p = logic.final_output_path((name or "").strip() or "mosaic", fmt)
+        except ValueError as e:
+            return _alert(str(e), "bad")
+        out = logic.generate_mosaic(_session(token), fmt, p)
         if out["status"] == "error":
             return _alert(out["error"], "bad")
         v = out["verification"]
@@ -997,7 +1070,7 @@ _CANVAS_JS = r"""
       drag.img.style.left = (nx * drag.zoom) + 'px';
       drag.img.style.top = (ny * drag.zoom) + 'px';
     });
-    canvas.addEventListener('pointerup', function () {
+    canvas.addEventListener('pointerup', function (ev) {
       if (!drag) return;
       var moved = drag.moved;
       var img = drag.img;
@@ -1012,15 +1085,17 @@ _CANVAS_JS = r"""
       if (moved) {
         queue(i, nx, ny);
       } else {
-        // a plain click (no movement) selects the tile: fills sel-tile
-        setPropValue('select-queue-in', i + ':' + Date.now());
+        // a plain click (no movement) selects the tile; ctrl/shift+click
+        // toggles it in the multi-selection (2026-12-01)
+        var act = (ev.ctrlKey || ev.metaKey || ev.shiftKey) ? 'tgl' : 'sel';
+        setPropValue('select-queue-in', act + ':' + i + ':' + Date.now());
       }
     });
     canvas.addEventListener('keydown', function (ev) {
-      var sel = canvas.dataset.selected;
-      if (sel === undefined || sel === null || sel === '' || sel === 'null') return;
-      var img = canvas.querySelector('img[data-i="' + sel + '"]');
-      if (!img) return;
+      var raw = canvas.dataset.selected;
+      if (raw === undefined || raw === null || raw === '' ||
+          raw === 'null' || raw === 'None') return;
+      var sel = raw.split(',').filter(Boolean);
       var step = ev.shiftKey ? 10 : 1;
       var dx = 0, dy = 0;
       if (ev.key === 'ArrowLeft') dx = -step;
@@ -1029,12 +1104,17 @@ _CANVAS_JS = r"""
       else if (ev.key === 'ArrowDown') dy = step;
       else return;
       ev.preventDefault();
-      var zoom = zoomOf(img);
-      var nx = +img.dataset.x + dx, ny = +img.dataset.y + dy;
-      img.dataset.x = nx; img.dataset.y = ny;
-      img.style.left = (nx * zoom) + 'px';
-      img.style.top = (ny * zoom) + 'px';
-      queue(+img.dataset.i, nx, ny);
+      // nudge every selected tile (multi-select, 2026-12-01)
+      sel.forEach(function (si) {
+        var img = canvas.querySelector('img[data-i="' + si + '"]');
+        if (!img) return;
+        var zoom = zoomOf(img);
+        var nx = +img.dataset.x + dx, ny = +img.dataset.y + dy;
+        img.dataset.x = nx; img.dataset.y = ny;
+        img.style.left = (nx * zoom) + 'px';
+        img.style.top = (ny * zoom) + 'px';
+        queue(+img.dataset.i, nx, ny);
+      });
     });
   }
   function start() {

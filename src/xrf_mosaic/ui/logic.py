@@ -251,7 +251,7 @@ def begin_alignment(sess) -> dict:
         tile = to_tile(eff, x=i * CASCADE_STEP, y=i * CASCADE_STEP)
         tiles.append(tile)
         sess.transforms[i] = {"x": i * CASCADE_STEP, "y": i * CASCADE_STEP, "rot90": 0,
-                              "flip_x": False, "flip_y": False,
+                              "z": 0, "flip_x": False, "flip_y": False,
                               "visible": True, "opacity": 1.0}
     sess.tiles = tiles
     sess.align_ready = True
@@ -265,7 +265,7 @@ def begin_alignment(sess) -> dict:
 # Stage 4: alignment state + export
 # ---------------------------------------------------------------------------
 
-_TRANSFORM_KEYS = {"x": int, "y": int, "rot90": int,
+_TRANSFORM_KEYS = {"x": int, "y": int, "rot90": int, "z": int,
                    "flip_x": bool, "flip_y": bool,
                    "visible": bool, "opacity": float}
 
@@ -436,3 +436,78 @@ def generate_mosaic(sess, fmt: str, out_path: str) -> dict:
         payload["status"] = "warning"
         payload["error"] = "Mosaic written, but read-back verification FAILED: " + str(verify_err)
     return payload
+
+
+# ---------------------------------------------------------------------------
+# Stage 5: output naming (2026-12-01: the CODE owns the extension — the
+# user typed "mosaic.tif" and the app answered "Unsupported output
+# extension"; the format radio is the single source of truth now)
+# ---------------------------------------------------------------------------
+
+_FMT_EXT = {"ome": ".ome.tif", "npz": ".npz", "h5": ".h5", "fits": ".fits"}
+_STRIP_EXTS = (".ome.tif", ".ome.tiff", ".tif", ".tiff", ".npz",
+               ".h5", ".hdf5", ".fits", ".fit")
+
+
+def final_output_path(name, fmt):
+    """Resolve the export path: the user provides the base name only.
+
+    A trailing known output extension is stripped first, so
+    'mosaic.ome.tif' + ome -> 'mosaic.ome.tif' and 'mosaic' + npz ->
+    'mosaic.npz'. The extension always comes from the chosen format.
+    """
+    if fmt not in _FMT_EXT:
+        raise ValueError(f"Unknown output format {fmt!r} (ome/npz/h5/fits).")
+    stem = (name or "").strip()
+    if not stem:
+        raise ValueError("Type a file name — the extension is added by the app.")
+    low = stem.lower()
+    for ext in _STRIP_EXTS:
+        if low.endswith(ext):
+            stem = stem[:len(stem) - len(ext)]
+            break
+    if not stem:
+        raise ValueError("Type a file name without extension (e.g. 'mosaic'); "
+                         "the extension is added by the app.")
+    return stem + _FMT_EXT[fmt]
+
+
+# ---------------------------------------------------------------------------
+# Stage 4: multi-selection (2026-12-01)
+# ---------------------------------------------------------------------------
+
+def select_action(current, action, n_tiles):
+    """Canvas click -> multi-selection list.
+
+    action: 'sel:i' (plain click -> single selection), 'tgl:i'
+    (ctrl/meta+click -> toggle i in/out), 'rng:i' (shift+click ->
+    contiguous range from the last selected tile). Returns a new
+    selection list, or None when nothing should change.
+    """
+    sel = []
+    for i in (current or []):
+        try:
+            ii = int(i)
+        except (TypeError, ValueError):
+            continue
+        if 0 <= ii < n_tiles and ii not in sel:
+            sel.append(ii)
+    if not action:
+        return None
+    parts = str(action).split(":", 1)
+    if len(parts) != 2 or not parts[1].lstrip("+-").isdigit():
+        return None
+    kind = parts[0]
+    try:
+        i = int(parts[1])
+    except ValueError:
+        return None
+    if kind not in ("sel", "tgl", "rng") or not 0 <= i < n_tiles:
+        return None
+    if kind == "sel":
+        return [i]
+    if kind == "tgl":
+        return [j for j in sel if j != i] if i in sel else sel + [i]
+    anchor = sel[-1] if sel else i
+    lo, hi = sorted((anchor, i))
+    return list(range(lo, hi + 1))

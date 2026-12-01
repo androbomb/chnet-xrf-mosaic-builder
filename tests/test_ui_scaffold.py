@@ -1,5 +1,5 @@
-"""Scaffold test for the M4 Dash app (four stages + export as <details>
-accordions, open by default; stage-driven layout).
+"""Scaffold test for the M4 Dash app (five stages as a dbc.Accordion, open
+by default; stage-driven layout).
 
 These tests pin the invariants that matter for the rest of the codebase.
 """
@@ -50,7 +50,7 @@ def test_layout_has_the_four_stage_entry_points():
         assert stage_id in ids, f"missing stage entry point {stage_id}"
     # Key stage surfaces
     for surface_id in ("local-dir", "cal-badge", "canvas", "line-dl",
-                       "out-fmt", "out-path", "export-alert"):
+                       "out-fmt", "out-name", "export-alert"):
         assert surface_id in ids, f"missing surface {surface_id}"
 
 
@@ -76,19 +76,21 @@ def test_stage3_map_controls_present():
 
 
 def test_sections_are_open_by_default_accordions():
-    """Each stage section is a native <details> (collapsible from the UI),
-    open by default so first paint is unchanged."""
-    from dash import html as dhtml
+    """Each stage section is a dbc.AccordionItem (collapsible from the UI),
+    all open by default so first paint is unchanged."""
+    import dash_bootstrap_components as dbc
     # walk the component-instance tree (Dash 4.5 to_plotly_json() stringifies
     # children, so it cannot be walked as a dict tree)
-    found = []
+    items, accordion = [], None
     stack = [build_app().layout]
     while stack:
         n = stack.pop()
         if n is None:
             continue
-        if isinstance(n, dhtml.Details):
-            found.append(n.open)
+        if isinstance(n, dbc.AccordionItem):
+            items.append(n)
+        if isinstance(n, dbc.Accordion):
+            accordion = n
         ch = getattr(n, "children", None)
         if ch is None:
             continue
@@ -96,8 +98,10 @@ def test_sections_are_open_by_default_accordions():
             stack.extend(ch)
         else:
             stack.append(ch)
-    assert len(found) == 5, f"expected 5 accordion sections, found {len(found)}"
-    assert all(open_ for open_ in found), "sections must start open"
+    assert len(items) == 5, f"expected 5 accordion sections, found {len(items)}"
+    assert accordion is not None, "missing dbc.Accordion"
+    active = set(accordion.active_item or [])  # dbc 2.x renamed the prop
+    assert active == {it.item_id for it in items}, "sections must start open"
 
 
 def _raw_callback(app, key):
@@ -217,7 +221,8 @@ def test_tile_row_has_line_picker():
     info = {"calibrated": False, "has_mask": True, "grid_warning": None,
             "name": "t0", "shape": (4, 6, 3), "m": None, "q": None}
     pats = _pat_ids(ui_app._tile_row(0, info, cube))
-    assert ("ref-search", 0) in pats and ("ref-line-dl", 0) in pats
+    assert ("ref-line-dl", 0) in pats
+    assert ("ref-search", 0) not in pats  # redundant field removed 2026-12-01
 
 
 def _cb_key(app, suffix):
@@ -225,16 +230,6 @@ def _cb_key(app, suffix):
         if key.endswith(suffix):
             return key
     raise KeyError(suffix)
-
-
-def test_ref_line_filter_callback():
-    from xrf_mosaic.ui import app as ui_app
-    app = build_app()
-    cb = _raw_callback(app, _cb_key(app, '"type":"ref-line-dl"}.options'))
-    (pb, allv) = cb(["Pb", None])
-    assert pb and all(o["value"].startswith("Pb") for o in pb)
-    assert len(allv) == len(ui_app._LINE_OPTIONS)
-    assert cb(["zzzz-nosuch"]) == [[]]
 
 
 def test_ref_line_to_kev_callback():
@@ -260,9 +255,14 @@ def test_select_queue_callback():
     from dash import no_update
     app = build_app()
     cb = _raw_callback(app, "sel-tile.value")
-    assert cb("3:1234567") == 3
-    assert cb("") is no_update
-    assert cb("x:1") is no_update
+    # "sel:i:nonce" = plain click (single select); "tgl:i:nonce" =
+    # ctrl/shift+click (toggle in the multi-selection, 2026-12-01)
+    assert cb("sel:3:1234567", None) == [3]
+    assert cb("tgl:4:1", [0, 2]) == [0, 2, 4]
+    assert cb("tgl:2:1", [0, 2]) == [0]
+    assert cb("", None) is no_update
+    assert cb("sel:x:1", None) is no_update
+    assert cb("3:1", None) is no_update  # old protocol no longer accepted
 
 
 def test_favicon_in_index():
@@ -289,3 +289,135 @@ def test_canvas_cmap_in_layout_and_src():
     assert img.style["width"] == 4 and img.style["height"] == 6
     assert out[0].src != ui_app._canvas_children(
         s, "tok", {}, 1.0, None, 7, cmap="greys_r")[0].src
+
+# ---------------- stage-4 multi-select, rotation icons, z-order (2026-12-01) ----
+
+def test_selected_list_normalization():
+    from xrf_mosaic.ui import app as ui_app
+    sl = ui_app._selected_list
+    assert sl(None) == []
+    assert sl(3) == [3]
+    assert sl([0, "2", None, "x"]) == [0, 2]
+    assert sl([0, 2, 0]) == [0, 2, 0]  # no dedup: order is the user's choice
+
+
+def test_stage4_multi_select_controls_present():
+    ids = _layout_ids()
+    for cid in ("rot-cw-btn", "rot-ccw-btn", "z-up-btn", "z-down-btn"):
+        assert cid in ids, f"missing stage-4 control {cid}"
+    assert "rot-btn" not in ids  # replaced by the arrow-icon buttons
+
+
+def test_sel_tile_dropdown_is_multi():
+    found = {}
+    stack = [build_app().layout]
+    while stack:
+        n = stack.pop()
+        if n is None:
+            continue
+        if getattr(n, "id", None) == "sel-tile":
+            found["multi"] = n.multi
+        ch = getattr(n, "children", None)
+        if isinstance(ch, (list, tuple)):
+            stack.extend(ch)
+        elif ch is not None:
+            stack.append(ch)
+    assert found.get("multi") is True, "sel-tile dropdown must be multi=True"
+
+
+def test_canvas_children_multi_select_outline_and_zindex():
+    import numpy as np
+    from types import SimpleNamespace
+    from xrf_mosaic.ui import app as ui_app
+    counts = np.zeros((4, 6, 3), dtype=np.int32)
+
+    def tr(**kw):
+        return {**{"rot90": 0, "flip_x": False, "flip_y": False, "x": 0,
+                   "y": 0, "opacity": 1.0, "visible": True, "z": 0}, **kw}
+
+    s = SimpleNamespace(align_ready=True, window=None,
+                        tiles=[SimpleNamespace(counts=counts),
+                               SimpleNamespace(counts=counts)],
+                        transforms={0: tr(x=1, y=2, z=5), 1: tr(x=3, y=4, z=-1)})
+    out = ui_app._canvas_children(s, "tok", {}, 1.0, [0, 1], 7)
+    assert out[0].style["outline"] != "none"
+    assert out[1].style["outline"] != "none"
+    assert out[0].style["zIndex"] == 5 and out[1].style["zIndex"] == -1
+    out2 = ui_app._canvas_children(s, "tok", {}, 1.0, 1, 7)  # legacy single int
+    assert out2[0].style["outline"] == "none"
+    assert out2[1].style["outline"] != "none"
+    out3 = ui_app._canvas_children(s, "tok", {}, 1.0, None, 7)
+    assert out3[0].style["outline"] == "none"
+    assert out3[1].style["outline"] == "none"
+
+
+def test_paint_data_selected_comma_joined():
+    import time
+    from types import SimpleNamespace
+    from xrf_mosaic.ui import app as ui_app
+    app = build_app()
+    s = SimpleNamespace(align_ready=True, window=None, tiles=[], transforms={},
+                        last_seen=time.time(), touch=lambda: None)
+    ui_app.store._sessions["tok-mstest"] = s
+    try:
+        key = next(k for k, v in app.callback_map.items()
+                   if getattr(v["callback"], "__wrapped__", v["callback"]).__name__
+                   == "_paint")
+        cb = _raw_callback(app, key)
+        _, sel = cb("tok-mstest", {}, 1.0, 1, [0, 2], "greys_r")
+        assert sel == "0,2"
+        _, sel = cb("tok-mstest", {}, 1.0, 1, 1, "greys_r")
+        assert sel == "1"
+        _, sel = cb("tok-mstest", {}, 1.0, 1, None, "greys_r")
+        assert sel is None
+    finally:
+        ui_app.store._sessions.pop("tok-mstest", None)
+
+
+def test_ctl_multi_select_applies_to_all_selected(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    import test_generate_mosaic as tgm
+    from xrf_mosaic.ui import app as ui_app
+    s = tgm.setup_session(tmp_path)
+    ui_app.store._sessions[s.id] = s
+    app = build_app()
+    key = next(k for k, v in app.callback_map.items()
+               if getattr(v["callback"], "__wrapped__", v["callback"]).__name__
+               == "_ctl")
+    cb = _raw_callback(app, key)
+
+    def with_ctx(prop_id):
+        monkeypatch.setattr(
+            ui_app, "callback_context",
+            SimpleNamespace(triggered=[{"prop_id": prop_id, "value": 1}]))
+
+    transforms = {str(i): dict(t) for i, t in s.transforms.items()}
+    x0, x1 = s.transforms[0]["x"], s.transforms[1]["x"]
+    with_ctx("nudge-right.n_clicks")
+    new_t, _ = cb(0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1.0, [1], "", s.id,
+                  [0, 1], transforms)
+    assert new_t["0"]["x"] == x0 + 1 and new_t["1"]["x"] == x1 + 1
+    assert s.transforms[0]["x"] == x0 + 1  # session state updated too
+
+    zmax = max(t.get("z", 0) for t in s.transforms.values())
+    with_ctx("z-up-btn.n_clicks")
+    new_t, _ = cb(0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1.0, [1], "", s.id, [0],
+                  dict(new_t))
+    assert new_t["0"]["z"] == zmax + 1
+
+    zmin = min(t.get("z", 0) for t in s.transforms.values())
+    with_ctx("z-down-btn.n_clicks")
+    new_t, _ = cb(0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1.0, [1], "", s.id, [1],
+                  dict(new_t))
+    assert new_t["1"]["z"] == zmin - 1
+
+    base = s.transforms[0]["rot90"]
+    with_ctx("rot-cw-btn.n_clicks")
+    new_t, _ = cb(0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1.0, [1], "", s.id, [0],
+                  dict(new_t))
+    assert new_t["0"]["rot90"] == (base + 3) % 4  # screen-clockwise
+    base2 = s.transforms[0]["rot90"]
+    with_ctx("rot-ccw-btn.n_clicks")
+    new_t, _ = cb(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1.0, [1], "", s.id, [0],
+                  dict(new_t))
+    assert new_t["0"]["rot90"] == (base2 + 1) % 4  # screen-counter-clockwise

@@ -120,3 +120,24 @@ def test_generate_mosaic_all_formats(tmp_path, fmt, ext):
     assert cube.array.shape == (H + 5, W + 10, D)
     assert abs(cube.calibration_m - M) < 1e-9
     assert abs(cube.calibration_q - Q) < 1e-9
+
+def test_final_output_path_derives_extension():
+    from xrf_mosaic.ui import logic
+    p = logic.final_output_path("mosaic", "npz")
+    assert p.endswith(".npz") and p.startswith("mosaic")
+    # a typed extension is stripped, never double-kept
+    p = logic.final_output_path("mosaic.ome.tif", "npz")
+    assert p.endswith(".npz") and ".tif" not in p
+    # and the chosen format's extension wins over what the user typed
+    p = logic.final_output_path("mosaic.ome.tif", "ome")
+    assert p.startswith("mosaic") and p.endswith((".ome.tif", ".ome.tiff"))
+    try:
+        logic.final_output_path("  ", "npz")
+        assert False, "empty name must raise"
+    except ValueError:
+        pass
+    try:
+        logic.final_output_path("mosaic", "xyz")
+        assert False, "unknown format must raise"
+    except ValueError:
+        pass
