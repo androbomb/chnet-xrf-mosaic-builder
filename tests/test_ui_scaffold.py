@@ -613,3 +613,101 @@ def test_refresh_restore_rebuilds_stage_ui(tmp_path):
         assert s.transforms[1]["x"] == x_before, "no re-cascade on re-click"
     finally:
         ui_app.store._sessions.pop(s.id, None)
+
+
+def _buttons_in_layout():
+    """(id, children) for every html.Button with an id in the layout
+    (walks the live component tree — to_plotly_json() does not recurse
+    into children in this Dash version)."""
+    from dash.html import Button
+    from xrf_mosaic.ui import build_app
+
+    out = []
+    stack = [build_app().layout]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, Button) and node.id:
+            out.append((node.id, node.children))
+        ch = getattr(node, "children", None)
+        if isinstance(ch, (list, tuple)):
+            stack.extend(x for x in ch if not isinstance(x, str))
+        elif ch is not None and not isinstance(ch, str):
+            stack.append(ch)
+    return out
+
+
+def test_zorder_buttons_english():
+    """z-order buttons labeled in English (2026-12-01g: 'Move Up'/'Move
+    Down' — the old '▲ sopra'/'▼ sotto' were the last Italian control
+    labels)."""
+    btns = dict(_buttons_in_layout())
+    assert btns["z-up-btn"] == "▲ Move Up"
+    assert btns["z-down-btn"] == "▼ Move Down"
+    assert "sopra" not in btns["z-up-btn"] and "sotto" not in btns["z-down-btn"]
+
+
+def test_reload_rearms_download_buttons(tmp_path):
+    """Page load re-arms the persistent download buttons from server state
+    (2026-12-01g): the user's 'Generate mosaic' wrote the file to disk but
+    the UI update never arrived (and a plain refresh loses the armed
+    button). The server record (s.last_output / s.last_meta) is the source
+    of truth, so the token trigger (n=0) must restore href+label+style."""
+    import test_generate_mosaic as tgm
+    from dash import no_update
+    from xrf_mosaic.ui import app as ui_app
+    from xrf_mosaic.ui import logic
+    s = tgm.setup_session(tmp_path)
+    p = tmp_path / "out.npz"
+    out = logic.generate_mosaic(s, "npz", str(p))
+    assert out["status"] == "ok", out
+    s.last_output = (p.name, str(p.resolve()))
+    mp = tmp_path / "out.metadata.json"
+    mp.write_text("{}", encoding="utf-8")
+    s.last_meta = (mp.name, str(mp.resolve()))
+    ui_app.store._sessions[s.id] = s
+    app = build_app()
+    try:
+        def raw(name):
+            k = next(k for k, v in app.callback_map.items()
+                     if getattr(v["callback"], "__wrapped__",
+                                v["callback"]).__name__ == name)
+            return _raw_callback(app, k)
+
+        # token trigger without a click: both buttons re-arm
+        alert, href, children, style = raw("_generate")(s.id, None, "npz", "out",
+                                                        str(tmp_path))
+        assert alert is no_update  # the status text is not faked
+        assert href == f"/download/{s.id}/out.npz"
+        assert "out.npz" in children
+        assert style["color"] == "#7f7"  # armed look, not the dead #666
+
+        malert, mhref, mchildren, mstyle = raw("_export_meta")(s.id, None, "out",
+                                                               str(tmp_path))
+        assert malert is no_update
+        assert mhref == f"/download/{s.id}/out.metadata.json"
+        assert "out.metadata.json" in mchildren
+
+        # deleted file on disk: button must NOT re-arm (no dead links)
+        p.unlink()
+        alert, href, children, style = raw("_generate")(s.id, None, "npz", "out",
+                                                        str(tmp_path))
+        assert href is no_update and style is no_update
+    finally:
+        ui_app.store._sessions.pop(s.id, None)
+
+
+def test_reload_rearms_nothing_without_session():
+    """Unknown token + no click: pure no_updates (no crash, no fake state)."""
+    from dash import no_update
+    from xrf_mosaic.ui import app as ui_app
+    app = build_app()
+    k = next(k for k, v in app.callback_map.items()
+             if getattr(v["callback"], "__wrapped__", v["callback"]).__name__
+             == "_generate")
+    cb = _raw_callback(app, k)
+    assert cb("no-such-token", None, "npz", "out", "/tmp") == (no_update,) * 4
+    k2 = next(k for k, v in app.callback_map.items()
+              if getattr(v["callback"], "__wrapped__", v["callback"]).__name__
+              == "_export_meta")
+    cb2 = _raw_callback(app, k2)
+    assert cb2("no-such-token", None, "out", "/tmp") == (no_update,) * 4

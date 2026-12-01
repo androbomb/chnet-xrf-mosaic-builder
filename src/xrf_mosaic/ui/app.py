@@ -570,11 +570,12 @@ def build_app() -> Dash:
                             title="gira 90° antiorario", style=_TOOL_BTN),
                 html.Button("flip x", id="flipx-btn", n_clicks=0, style=_TOOL_BTN),
                 html.Button("flip y", id="flipy-btn", n_clicks=0, style=_TOOL_BTN),
-                # z-order of the selected tile(s) (2026-12-01)
-                html.Button("▲ sopra", id="z-up-btn", n_clicks=0, style=_TOOL_BTN,
-                            title="porta in primo piano"),
-                html.Button("▼ sotto", id="z-down-btn", n_clicks=0, style=_TOOL_BTN,
-                            title="manda in secondo piano"),
+                # z-order of the selected tile(s) (2026-12-01); English
+                # labels requested 2026-12-01g
+                html.Button("▲ Move Up", id="z-up-btn", n_clicks=0, style=_TOOL_BTN,
+                            title="bring to front"),
+                html.Button("▼ Move Down", id="z-down-btn", n_clicks=0, style=_TOOL_BTN,
+                            title="send to back"),
                 html.Button("reset", id="reset-btn", n_clicks=0, style=_TOOL_BTN),
             ], style={"marginTop": "6px"}),
             html.Div([
@@ -1164,6 +1165,16 @@ def build_app() -> Dash:
                   [State("out-name", "value"), State("out-dir", "value")])
     def _export_meta(token, n, name, out_dir):
         if not n:
+            # Page load: re-arm the persistent button from server state
+            # (2026-12-01g): the export may have completed even though the
+            # UI update was lost or the page was reloaded — the file is
+            # still on disk; the server record is the source of truth.
+            s = store.get(token)
+            if s is not None and s.last_meta:
+                mname, mpath = s.last_meta
+                if Path(mpath).is_file():
+                    return (no_update, f"/download/{token}/{mname}",
+                            f"⬇ scarica {mname}", dict(_DL_BTN))
             return (no_update,) * 4
         s = _session(token)
         stem = (name or "").strip()
@@ -1193,6 +1204,16 @@ def build_app() -> Dash:
                    State("out-dir", "value")])
     def _generate(token, n, fmt, name, out_dir):
         if not n:
+            # Page load: re-arm the persistent button from server state
+            # (2026-12-01g): a mosaic may have been generated even though
+            # the UI update was lost or the page was reloaded — the file
+            # is still on disk; the server record is the source of truth.
+            s = store.get(token)
+            if s is not None and s.last_output:
+                fname, fpath = s.last_output
+                if Path(fpath).is_file():
+                    return (no_update, f"/download/{token}/{fname}",
+                            f"⬇ scarica {fname}", dict(_DL_BTN))
             return (no_update,) * 4
         s = _session(token)
         try:
