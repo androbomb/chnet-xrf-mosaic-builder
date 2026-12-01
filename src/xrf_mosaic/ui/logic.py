@@ -544,12 +544,14 @@ def export_metadata(sess, stem: str) -> dict:
                bytes=[jp.stat().st_size, xp.stat().st_size])
 
 
-def final_output_path(name, fmt):
+def final_output_path(name, fmt, out_dir=None):
     """Resolve the export path: the user provides the base name only.
 
     A trailing known output extension is stripped first, so
     'mosaic.ome.tif' + ome -> 'mosaic.ome.tif' and 'mosaic' + npz ->
     'mosaic.npz'. The extension always comes from the chosen format.
+    out_dir (server-side directory, 2026-12-01c) is prepended when given;
+    an absolute base name wins over out_dir.
     """
     if fmt not in _FMT_EXT:
         raise ValueError(f"Unknown output format {fmt!r} (ome/npz/h5/fits).")
@@ -564,7 +566,11 @@ def final_output_path(name, fmt):
     if not stem:
         raise ValueError("Type a file name without extension (e.g. 'mosaic'); "
                          "the extension is added by the app.")
-    return stem + _FMT_EXT[fmt]
+    fname = stem + _FMT_EXT[fmt]
+    d = (out_dir or "").strip()
+    if d:
+        return str(Path(d) / fname)  # absolute stem wins over out_dir
+    return fname
 
 
 # ---------------------------------------------------------------------------

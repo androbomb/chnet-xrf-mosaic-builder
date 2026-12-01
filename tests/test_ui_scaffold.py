@@ -114,21 +114,32 @@ def _raw_callback(app, key):
 
 def test_line_picker_search_and_free_kev_inputs_present():
     ids = _layout_ids()
-    for cid in ("line-search", "line-dl", "win-center", "win-width"):
+    # the separate "cerca elemento" field was removed (2026-12-01c): the
+    # dropdown's built-in menu search does the filtering
+    for cid in ("line-dl", "win-center", "win-width"):
         assert cid in ids, f"missing line picker control {cid}"
+    assert "line-search" not in ids  # redundant field removed 2026-12-01c
 
 
-def test_line_filter_callback():
+def test_line_dropdown_is_searchable():
     app = build_app()
-    cb = _raw_callback(app, "line-dl.options")
-    all_opts = cb(None)
-    assert len(all_opts) > 300, "XRFlines should list hundreds of lines"
-    pb = cb("Pb")
-    assert pb, "searching 'Pb' should match Pb lines"
-    assert all("Pb" in o["label"] for o in pb)
-    assert any(o["value"] == "Pb (La)" for o in pb)
-    assert cb("zzzz-nosuch-element") == []
-    assert cb("  pb ") == pb, "search must be case-insensitive + trimmed"
+    found = {}
+    stack = [app.layout]
+    while stack:
+        n = stack.pop()
+        if n is None:
+            continue
+        if getattr(n, "id", None) == "line-dl":
+            found["searchable"] = n.searchable
+            found["options"] = n.options
+        ch = getattr(n, "children", None)
+        if isinstance(ch, (list, tuple)):
+            stack.extend(ch)
+        elif ch is not None:
+            stack.append(ch)
+    assert found.get("searchable") is True, "line-dl must use built-in menu search"
+    assert len(found.get("options") or []) > 300, "XRFlines should list hundreds"
+    assert any(o["value"] == "Pb (La)" for o in found["options"])
 
 
 def test_line_to_kev_callback():
@@ -225,6 +236,7 @@ def test_tile_row_has_line_picker():
     pats = _pat_ids(ui_app._tile_row(0, info, cube))
     assert ("ref-line-dl", 0) in pats
     assert ("ref-search", 0) not in pats  # redundant field removed 2026-12-01
+    assert ("cal-tile-badge", 0) in pats  # row badge updated on Apply (2026-12-01c)
 
 
 def _cb_key(app, suffix):
@@ -420,9 +432,49 @@ def test_ctl_multi_select_applies_to_all_selected(tmp_path, monkeypatch):
     assert new_t["0"]["rot90"] == (base + 3) % 4  # screen-clockwise
     base2 = s.transforms[0]["rot90"]
     with_ctx("rot-ccw-btn.n_clicks")
-    new_t, _ = cb(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1.0, [1], "", s.id, [0],
+    new_t, _ = cb(0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1.0, [1], "", s.id, [0],
                   dict(new_t))
     assert new_t["0"]["rot90"] == (base2 + 1) % 4  # screen-counter-clockwise
+
+    # multi-drag queue: one gesture commits every moved tile (2026-12-01c)
+    import json
+    x2, x3 = s.transforms[0]["x"], s.transforms[1]["x"]
+    with_ctx("transform-queue-in.value")
+    q = json.dumps({"p": [[0, x2 + 5, 11], [1, x3 + 7, 12]], "n": 1})
+    new_t, _ = cb(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1.0, [1], q, s.id, [0, 1],
+                  dict(new_t))
+    assert new_t["0"]["x"] == x2 + 5 and new_t["0"]["y"] == 11
+    assert new_t["1"]["x"] == x3 + 7 and new_t["1"]["y"] == 12
+
+
+def test_apply_cal_flips_row_badge(tmp_path, monkeypatch):
+    # row badge must update when Apply is clicked (2026-12-01c)
+    from types import SimpleNamespace
+    import test_generate_mosaic as tgm
+    from xrf_mosaic.ui import app as ui_app
+    s = tgm.setup_session(tmp_path)
+    s.cal[0] = {"m": None, "q": None, "provenance": "none"}  # force uncalibrated
+    ui_app.store._sessions[s.id] = s
+    app = build_app()
+    key = next(k for k, v in app.callback_map.items()
+               if getattr(v["callback"], "__wrapped__", v["callback"]).__name__
+               == "_apply_cal")
+    cb = _raw_callback(app, key)
+
+    def with_ctx(prop_id):
+        monkeypatch.setattr(
+            ui_app, "callback_context",
+            SimpleNamespace(triggered=[{"prop_id": prop_id, "value": 1}]))
+
+    with_ctx('{"index":0,"type":"apply-cal"}.n_clicks')
+    statuses, figs, badge_txt, badge_style, glob, dis = cb(
+        s.id, [1, 0], ["0.01", "0.05"], ["0.05", "0.1"], [[], []])
+    assert "calibrated (manual)" in str(badge_txt[0])
+    assert badge_style[0] == {"color": "#6c6"}
+    from dash import no_update
+    assert badge_txt[1] is no_update  # untouched tile stays no_update
+    assert "All calibrated" in str(glob)
+    ui_app.store._sessions.pop(s.id, None)
 
 
 def test_refresh_restore_rebuilds_stage_ui(tmp_path):

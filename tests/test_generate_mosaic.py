@@ -141,6 +141,9 @@ def test_final_output_path_derives_extension():
         assert False, "unknown format must raise"
     except ValueError:
         pass
+    # out_dir (server-side, 2026-12-01c): prepended when given
+    assert logic.final_output_path("mosaic", "npz", "/tmp/xx") == "/tmp/xx/mosaic.npz"
+    assert logic.final_output_path("mosaic", "npz", "  ") == "mosaic.npz"
 
 
 def test_export_metadata_json_and_xml(tmp_path):

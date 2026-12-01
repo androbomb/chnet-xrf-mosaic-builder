@@ -16,11 +16,12 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 
 import numpy as np
 import plotly.graph_objects as go
 from dash import ALL, Dash, Input, Output, State, callback_context, dcc, html, no_update
-from flask import Response, request
+from flask import Response, request, send_file
 
 from .. import __version__
 from ..data import load_xrf_lines
@@ -42,6 +43,10 @@ _IDX_RE = re.compile(r'"index":\s*(\d+)|[A-Za-z-]+-(\d+)\.')
 _ACCENT = "#4196B4"
 _INPUT_TEXT = "#002A48"
 _LBL = {"color": "#ddd"}
+# uniform toolbar buttons: same box, centered content, so the rotation icons
+# line up with the text buttons (2026-12-01c)
+_TOOL_BTN = {"height": "28px", "display": "inline-flex", "alignItems": "center",
+             "padding": "0 8px"}
 
 _CMAPS = [
     {"label": "grey (white max, black min)", "value": "greys_r"},
@@ -202,11 +207,15 @@ def _tile_row(i: int, info: dict, cube,
               cmap: str = "greys_r", logb: bool = True, vmin=None, vmax=None) -> list:
     """Stage-3 calibration row for one tile (built by the Open callback)."""
     badges = []
+    # pattern-matched so _apply_cal can flip the badge after Apply
+    # (the row itself is static; request 2026-12-01c)
+    badge_id = {"type": "cal-tile-badge", "index": i}
     if info["calibrated"]:
-        badges.append(html.Span("calibrated (metadata)", style={"color": "#6c6"}))
+        badges.append(html.Span("calibrated (metadata)", id=badge_id,
+                                style={"color": "#6c6"}))
     else:
         badges.append(html.Span("NOT calibrated — apply m/q or reference points",
-                                style={"color": "#f88"}))
+                                id=badge_id, style={"color": "#f88"}))
     if not info["has_mask"]:
         badges.append(html.Span("no mask in file → treated as fully acquired",
                                 style={"color": "#fc6"}))
@@ -490,25 +499,24 @@ def build_app() -> Dash:
                              style={"display": "inline-block", "width": "260px"}),
             ]),
             html.Div([
-                html.Button("←", id="nudge-left", n_clicks=0),
-                html.Button("→", id="nudge-right", n_clicks=0),
-                html.Button("↑", id="nudge-up", n_clicks=0),
-                html.Button("↓", id="nudge-down", n_clicks=0),
+                # _TOOL_BTN: uniform box so icons and text align (2026-12-01c)
+                html.Button("←", id="nudge-left", n_clicks=0, style=_TOOL_BTN),
+                html.Button("→", id="nudge-right", n_clicks=0, style=_TOOL_BTN),
+                html.Button("↑", id="nudge-up", n_clicks=0, style=_TOOL_BTN),
+                html.Button("↓", id="nudge-down", n_clicks=0, style=_TOOL_BTN),
                 # rotation with arrow icons (2026-12-01)
                 html.Button(html.Img(src=_ROT_CW, alt=""), id="rot-cw-btn", n_clicks=0,
-                            title="gira 90° orario",
-                            style={"padding": "2px 6px", "lineHeight": "0"}),
+                            title="gira 90° orario", style=_TOOL_BTN),
                 html.Button(html.Img(src=_ROT_CCW, alt=""), id="rot-ccw-btn", n_clicks=0,
-                            title="gira 90° antiorario",
-                            style={"padding": "2px 6px", "lineHeight": "0"}),
-                html.Button("flip x", id="flipx-btn", n_clicks=0),
-                html.Button("flip y", id="flipy-btn", n_clicks=0),
+                            title="gira 90° antiorario", style=_TOOL_BTN),
+                html.Button("flip x", id="flipx-btn", n_clicks=0, style=_TOOL_BTN),
+                html.Button("flip y", id="flipy-btn", n_clicks=0, style=_TOOL_BTN),
                 # z-order of the selected tile(s) (2026-12-01)
-                html.Button("▲ sopra", id="z-up-btn", n_clicks=0,
+                html.Button("▲ sopra", id="z-up-btn", n_clicks=0, style=_TOOL_BTN,
                             title="porta in primo piano"),
-                html.Button("▼ sotto", id="z-down-btn", n_clicks=0,
+                html.Button("▼ sotto", id="z-down-btn", n_clicks=0, style=_TOOL_BTN,
                             title="manda in secondo piano"),
-                html.Button("reset", id="reset-btn", n_clicks=0),
+                html.Button("reset", id="reset-btn", n_clicks=0, style=_TOOL_BTN),
             ], style={"marginTop": "6px"}),
             html.Div([
                 html.Label("opacity "),
@@ -532,7 +540,11 @@ def build_app() -> Dash:
             ], style={"marginTop": "6px", "alignItems": "center"}),
         ], style={"marginBottom": "10px"}),
         html.Div(id="canvas", tabIndex=0,
-                 style={"position": "relative", "overflow": "auto", "border": "1px solid #444",
+                 # zIndex:0 makes the canvas a stacking context: a tile sent
+                 # "sotto" (negative z) stays ABOVE the canvas background and
+                 # only goes under the other tiles (2026-12-01c)
+                 style={"position": "relative", "overflow": "auto", "zIndex": 0,
+                        "border": "1px solid #444",
                         "width": "100%", "minHeight": "420px", "maxHeight": "640px",
                         "background": "#0d0d0d"}),
         html.Div(id="canvas-status", style={"margin": "6px 0", "color": "#9cf"}),
@@ -543,13 +555,12 @@ def build_app() -> Dash:
                  style={"color": "#888", "fontSize": "0.85em"}),
         html.Div([
             html.Label("preview window: "),
-            # searchable line picker: type an element (e.g. "Pb") to filter the
-            # dropdown, pick a line -> its keV fills the free keV field below;
-            # the keV field stays hand-editable (e.g. 11.52333).
-            dcc.Input(id="line-search", type="text", placeholder="cerca elemento (es. Pb)",
-                      style={"width": "8rem", "display": "inline-block",
-                             "color": _INPUT_TEXT}),
-            dcc.Dropdown(id="line-dl", options=_LINE_OPTIONS,
+            # searchable line picker (built-in menu search, 2026-12-01c):
+            # type an element (e.g. "Pb") inside the dropdown to filter,
+            # pick a line -> its keV fills the free keV field below; the keV
+            # field stays hand-editable (e.g. 11.52333). The separate "cerca
+            # elemento" text field was redundant and removed.
+            dcc.Dropdown(id="line-dl", options=_LINE_OPTIONS, searchable=True,
                          placeholder="total counts (no window)",
                          style={"display": "inline-block", "width": "260px",
                                  "marginLeft": "8px"}),
@@ -575,10 +586,17 @@ def build_app() -> Dash:
                 {"label": " ome", "value": "ome"}, {"label": " npz", "value": "npz"},
                 {"label": " h5", "value": "h5"}, {"label": " fits", "value": "fits"}]),
             html.Span(" (fits output = float32)", style={"color": "#888", "fontSize": "0.85em"}),
+            # writable output dir: server-side path, default = server $PWD
+            # (2026-12-01c)
+            html.Label("  dir: ", style=_LBL),
+            dcc.Input(id="out-dir", type="text", value=str(Path.cwd()),
+                      placeholder=str(Path.cwd()),
+                      style={"width": "16rem", "display": "inline-block", "marginLeft": "8px",
+                             "color": _INPUT_TEXT}),
             # The extension is owned by the code from the chosen format
             # (logic.final_output_path, 2026-12-01): base name only here.
             dcc.Input(id="out-name", type="text", placeholder="mosaic",
-                      style={"width": "20rem", "display": "inline-block", "marginLeft": "12px",
+                      style={"width": "14rem", "display": "inline-block", "marginLeft": "12px",
                              "color": _INPUT_TEXT}),
             html.Button("Generate mosaic", id="gen-btn", n_clicks=0, disabled=True,
                         style={"marginLeft": "12px"}),
@@ -702,6 +720,8 @@ def build_app() -> Dash:
     # ------------------------------------------------- stage 3: apply cal (ALL)
     @app.callback([Output({"type": "cal-status", "index": ALL}, "children"),
                    Output({"type": "cal-spec", "index": ALL}, "figure"),
+                   Output({"type": "cal-tile-badge", "index": ALL}, "children"),
+                   Output({"type": "cal-tile-badge", "index": ALL}, "style"),
                    Output("cal-badge", "children"),
                    Output("align-btn", "disabled")],
                   [Input("token", "data"),
@@ -716,12 +736,14 @@ def build_app() -> Dash:
                  and "apply-cal" in t["prop_id"]]
         if not fired:
             n = len(m_vals)
-            return [no_update] * n, [no_update] * n, no_update, no_update
+            return [no_update] * n, [no_update] * n, [no_update] * n, \
+                   [no_update] * n, no_update, no_update
         i = _idx_from_prop(fired[0]["prop_id"])
         n = len(m_vals)
         s = _session(token)
         out = logic.apply_calibration(s, i, m_vals[i], q_vals[i], points_l[i] or [])
         statuses, figs = [no_update] * n, [no_update] * n
+        badge_txt, badge_style = [no_update] * n, [no_update] * n
         if out["status"] == "error":
             statuses[i] = _alert(out["error"], "bad")
         else:
@@ -730,8 +752,11 @@ def build_app() -> Dash:
             statuses[i] = html.Span(
                 f"m={out['m']:.6g}, q={out['q']:.6g} [{out['provenance']}]{extra}")
             figs[i] = _spectrum_figure(s.cubes[i], s.cal[i]["m"], s.cal[i]["q"])
+            badge_txt[i] = f"calibrated ({out['provenance']})"
+            badge_style[i] = {"color": "#6c6"}
         ok = logic.all_calibrated(s)
-        return statuses, figs, ("All calibrated ✓" if ok else "calibration pending…"), not ok
+        return statuses, figs, badge_txt, badge_style, \
+            ("All calibrated ✓" if ok else "calibration pending…"), not ok
 
     # -------------------------------------- reference points: add/clear/del
     @app.callback([Output({"type": "ref-points", "index": ALL}, "data"),
@@ -857,19 +882,25 @@ def build_app() -> Dash:
             return no_update, no_update
         changed = {t["prop_id"].split(".")[0]: t for t in ctx.triggered}
 
-        # queue (drag/keyboard release) carries its own tile index
+        # queue (drag/keyboard release) carries positions for every tile moved
+        # in one gesture — {p: [[i,x,y],...]} (multi-drag, 2026-12-01c)
         if "transform-queue-in" in changed and queue:
             q = json.loads(queue)
-            i = int(q["i"])
-            if i in s.transforms:
-                out = logic.set_transform(s, i, {"x": q["x"], "y": q["y"]})
+            pos = q.get("p") or [[q["i"], q["x"], q["y"]]]  # legacy shape
+            new_transforms = dict(transforms or {})
+            last = None
+            for entry in pos:
+                i = int(entry[0])
+                if i not in s.transforms:
+                    continue
+                out = logic.set_transform(s, i, {"x": int(entry[1]), "y": int(entry[2])})
                 if out["status"] == "error":
                     return no_update, _alert(out["error"], "bad")
-                t = out["transform"]
-                new_transforms = dict(transforms or {})
-                new_transforms[str(i)] = t
-                return new_transforms, _ctl_status(i, t)
-            return no_update, no_update
+                new_transforms[str(i)] = out["transform"]
+                last = (i, out["transform"])
+            if last is None:
+                return no_update, no_update
+            return new_transforms, _ctl_status(last[0], last[1])
 
         idxs = _selected_list(selected)
         if not idxs:
@@ -918,14 +949,7 @@ def build_app() -> Dash:
             return no_update, no_update
         return new_transforms, _ctl_status(last[0], last[1])
 
-    # ---------------- stage 4: line picker (search -> dropdown -> keV) -----------
-    @app.callback(Output("line-dl", "options"), Input("line-search", "value"))
-    def _line_filter(q):
-        q = (q or "").strip().lower()
-        if not q:
-            return _LINE_OPTIONS
-        return [o for o in _LINE_OPTIONS if q in o["label"].lower()]
-
+    # ---------------- stage 4: line picker (dropdown search -> keV) -----------
     @app.callback(Output("win-center", "value"), Input("line-dl", "value"))
     def _line_to_kev(line):
         if line is None:
@@ -1018,17 +1042,21 @@ def build_app() -> Dash:
 
     @app.callback(Output("export-alert", "children"),
                   [Input("token", "data"), Input("gen-btn", "n_clicks")],
-                  [State("out-fmt", "value"), State("out-name", "value")])
-    def _generate(token, n, fmt, name):
+                  [State("out-fmt", "value"), State("out-name", "value"),
+                   State("out-dir", "value")])
+    def _generate(token, n, fmt, name, out_dir):
         if not n:
             return no_update
+        s = _session(token)
         try:
-            p = logic.final_output_path((name or "").strip() or "mosaic", fmt)
+            p = logic.final_output_path((name or "").strip() or "mosaic", fmt,
+                                        (out_dir or "").strip())
         except ValueError as e:
             return _alert(str(e), "bad")
-        out = logic.generate_mosaic(_session(token), fmt, p)
+        out = logic.generate_mosaic(s, fmt, p)
         if out["status"] == "error":
             return _alert(out["error"], "bad")
+        s.last_output = (Path(p).name, str(p))  # for the /download route below
         v = out["verification"]
         lines = [f"wrote {out['path']} ({out['file_bytes'] // 1024} KiB)",
                  f"shape {out['shape']} · origin {out['origin_xy']} · max coverage {out['coverage_max']}",
@@ -1040,7 +1068,11 @@ def build_app() -> Dash:
         if v["error"]:
             lines.append(f"read-back error: {v['error']}")
         ok_all = all(v[k] for k in ("counts_exact", "energy_ok", "mask_ok", "total_counts_ok"))
-        return _alert("\n".join(lines), "good" if ok_all else "warn")
+        # write to disk AND offer a browser download (2026-12-01c)
+        return [_alert("\n".join(lines), "good" if ok_all else "warn"),
+                html.A("scarica il file (download)",
+                       href=f"/download/{token}/{Path(p).name}",
+                       style={"color": "#9cf", "marginLeft": "10px"})]
 
     # ---------------------------------------------------------- preview routes
     # (Stage-3 tile maps are plotly Graphs, not PNG routes; the /tiles route
@@ -1082,6 +1114,17 @@ def build_app() -> Dash:
                 pass  # unknown name: stay grey (never 500)
         return Response(write_png(img), content_type="image/png",
                         headers={"Cache-Control": "no-store"})
+
+    @app.server.route("/download/<token>/<path:fname>")
+    def _download(token, fname):
+        s = store.get(token)
+        if s is None or not s.last_output:
+            return Response("not found", status=404)
+        saved_name, saved_path = s.last_output
+        # serve only the exact file just generated (no path traversal)
+        if Path(fname).name != saved_name or not Path(saved_path).is_file():
+            return Response("not found", status=404)
+        return send_file(saved_path)
 
     return app
 
@@ -1130,44 +1173,69 @@ _CANVAS_JS = r"""
             el.value = val;  // fallback for older Dash builds
             el.dispatchEvent(new Event('input', {bubbles:true}));
         }
-        function queue(i, x, y) {
+        function queueAll(pos) {  // pos = [[i,x,y], ...] (multi-drag, 2026-12-01c)
             setPropValue('transform-queue-in',
-                         JSON.stringify({i:i, x:x, y:y, n: Date.now()}));
+                         JSON.stringify({p: pos, n: Date.now()}));
+        }
+        // keep a tile at least 1 px inside the canvas's current extent so it
+        // can never be dragged off the background (2026-12-01c); the extent
+        // grows with the other tiles, so it stays reachable
+        function clampPos(cv, it, nx, ny) {
+            var cw = Math.max(cv.clientWidth, cv.scrollWidth) / it.zoom;
+            var ch = Math.max(cv.clientHeight, cv.scrollHeight) / it.zoom;
+            return [Math.min(Math.max(nx, -it.w + 1), cw - 1),
+                    Math.min(Math.max(ny, -it.h + 1), ch - 1)];
         }
     canvas.addEventListener('pointerdown', function (ev) {
       var img = ev.target.closest ? ev.target.closest('img[data-i]') : null;
       if (!img) return;
       ev.preventDefault();
-      drag = {img: img, sx: ev.clientX, sy: ev.clientY, moved: false,
-              x: +img.dataset.x, y: +img.dataset.y, zoom: zoomOf(img)};
+      // if the grabbed tile is part of a multi-selection, drag the whole
+      // selection (2026-12-01c); otherwise drag just this tile
+      var sel = (canvas.dataset.selected || '').split(',').filter(Boolean).map(Number);
+      var grp = (sel.length >= 2 && sel.indexOf(+img.dataset.i) >= 0) ? sel : [+img.dataset.i];
+      var items = [];
+      grp.forEach(function (gi) {
+        var g = canvas.querySelector('img[data-i="' + gi + '"]');
+        if (g) items.push({img: g, i: gi, x: +g.dataset.x, y: +g.dataset.y,
+                           zoom: zoomOf(g), w: +g.dataset.w, h: +g.dataset.h});
+      });
+      if (!items.length) return;
+      drag = {items: items, sx: ev.clientX, sy: ev.clientY, moved: false};
     });
     canvas.addEventListener('pointermove', function (ev) {
       if (!drag) return;
       if (Math.abs(ev.clientX - drag.sx) + Math.abs(ev.clientY - drag.sy) > 5) {
         drag.moved = true;
       }
-      var nx = drag.x + (ev.clientX - drag.sx) / drag.zoom;
-      var ny = drag.y + (ev.clientY - drag.sy) / drag.zoom;
-      drag.img.style.left = (nx * drag.zoom) + 'px';
-      drag.img.style.top = (ny * drag.zoom) + 'px';
+      var dx = ev.clientX - drag.sx, dy = ev.clientY - drag.sy;
+      drag.items.forEach(function (it) {
+        var p = clampPos(canvas, it, it.x + dx / it.zoom, it.y + dy / it.zoom);
+        it.img.style.left = (p[0] * it.zoom) + 'px';
+        it.img.style.top = (p[1] * it.zoom) + 'px';
+      });
     });
     canvas.addEventListener('pointerup', function (ev) {
       if (!drag) return;
-      var moved = drag.moved;
-      var img = drag.img;
-      var nx = Math.round(parseFloat(img.style.left) / drag.zoom);
-      var ny = Math.round(parseFloat(img.style.top) / drag.zoom);
-      var i = +img.dataset.i;
-      var z = drag.zoom;
+      var moved = drag.moved, items = drag.items;
       drag = null;
-      img.dataset.x = nx; img.dataset.y = ny;
-      img.style.left = (nx * z) + 'px';
-      img.style.top = (ny * z) + 'px';
       if (moved) {
-        queue(i, nx, ny);
+        var pos = [];
+        items.forEach(function (it) {
+          var p = clampPos(canvas, it,
+                           Math.round(parseFloat(it.img.style.left) / it.zoom),
+                           Math.round(parseFloat(it.img.style.top) / it.zoom));
+          var nx = p[0], ny = p[1];
+          it.img.dataset.x = nx; it.img.dataset.y = ny;
+          it.img.style.left = (nx * it.zoom) + 'px';
+          it.img.style.top = (ny * it.zoom) + 'px';
+          pos.push([it.i, nx, ny]);
+        });
+        queueAll(pos);
       } else {
         // a plain click (no movement) selects the tile; ctrl/shift+click
         // toggles it in the multi-selection (2026-12-01)
+        var i = items[0].i;
         var act = (ev.ctrlKey || ev.metaKey || ev.shiftKey) ? 'tgl' : 'sel';
         setPropValue('select-queue-in', act + ':' + i + ':' + Date.now());
       }
@@ -1185,17 +1253,22 @@ _CANVAS_JS = r"""
       else if (ev.key === 'ArrowDown') dy = step;
       else return;
       ev.preventDefault();
-      // nudge every selected tile (multi-select, 2026-12-01)
+      // nudge every selected tile in ONE commit (multi-select, 2026-12-01),
+      // positions clamped to the canvas extent (2026-12-01c)
+      var pos = [];
       sel.forEach(function (si) {
         var img = canvas.querySelector('img[data-i="' + si + '"]');
         if (!img) return;
         var zoom = zoomOf(img);
-        var nx = +img.dataset.x + dx, ny = +img.dataset.y + dy;
+        var p = clampPos(canvas, {zoom: zoom, w: +img.dataset.w, h: +img.dataset.h},
+                         +img.dataset.x + dx, +img.dataset.y + dy);
+        var nx = p[0], ny = p[1];
         img.dataset.x = nx; img.dataset.y = ny;
         img.style.left = (nx * zoom) + 'px';
         img.style.top = (ny * zoom) + 'px';
-        queue(+img.dataset.i, nx, ny);
+        pos.push([+img.dataset.i, nx, ny]);
       });
+      if (pos.length) queueAll(pos);
     });
   }
   function start() {

@@ -57,6 +57,8 @@ class Session:
         self.window: tuple | None = None   # (line_name, E_centre_keV, width_keV) or None
         self.window_ver: int = 0           # bumped on every window change (canvas repaint)
         self.export_status: dict | None = None
+        # last generated mosaic file: (file name, absolute path), for /download
+        self.last_output: tuple[str, str] | None = None
 
     def touch(self) -> None:
         self.last_seen = time.monotonic()
