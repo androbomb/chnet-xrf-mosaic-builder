@@ -19,7 +19,6 @@ import re
 
 import numpy as np
 import plotly.graph_objects as go
-import dash_bootstrap_components as dbc
 from dash import ALL, Dash, Input, Output, State, callback_context, dcc, html, no_update
 from flask import Response, request
 
@@ -53,7 +52,7 @@ _CMAPS = [
 # Stage headers are dbc.Accordion headers (dash-bootstrap, 2026-12-01).
 
 
-def _svg_data_uri(inner: str, size: int = 20, stroke: str = "#e8e8e8") -> str:
+def _svg_data_uri(inner: str, size: int = 20, stroke: str = "#1c1c1c") -> str:
     """Tiny inline icon as an img data-URI (stdlib only, no assets)."""
     from urllib.parse import quote
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" '
@@ -247,8 +246,11 @@ def _tile_row(i: int, info: dict, cube,
                 html.Div("reference points (channel, keV) — add at least 2, then Apply:",
                          style={"margin": "6px 0 2px"}),
                 html.Div([
-                    dcc.Input(id={"type": "ref-c-in", "index": i}, type="number",
-                              min=0, step=1, placeholder="channel",
+                    # text (not type=number): the number spinner painted a
+                    # stray "-" and made the field unusable, esp. on tab
+                    # (2026-12-01 report fig 2)
+                    dcc.Input(id={"type": "ref-c-in", "index": i}, type="text",
+                              inputMode="numeric", placeholder="channel",
                               style={"width": "6.5rem", "display": "inline-block",
                                      "color": _INPUT_TEXT}),
                     # Searchable line picker (built-in menu search: type "Pb"
@@ -329,8 +331,17 @@ def _canvas_children(s, token: str, transforms: dict, zoom: float,
     return out
 
 
+# Stage header pill for the native <details> accordions (styling lives
+# inline: no Bootstrap CSS available in the Jupyter iframe).
+_STAGE_HDR = {
+    "display": "inline-block", "backgroundColor": "#dfe7ee", "color": "#0b2233",
+    "padding": "4px 14px", "borderRadius": "6px", "fontWeight": 600,
+    "cursor": "pointer", "userSelect": "none", "marginBottom": "10px",
+}
+
+
 def build_app() -> Dash:
-    app = Dash(__name__, external_stylesheets=[dbc.themes.DARKLY])
+    app = Dash(__name__)
     app.title = "CHNet XRF Mosaic Builder"
     # The canvas JS must run in the PAGE (head), not as a layout child:
     # script elements inserted by the Dash renderer do not execute. The
@@ -383,7 +394,7 @@ def build_app() -> Dash:
                   "alignItems": "center", "flexWrap": "wrap", "columnGap": "10px",
                   "padding": "8px 16px", "marginBottom": "12px"}),
         html.Div([
-        dcc.Store(id="token", data=""),
+        dcc.Store(id="token", data="", storage_type="session"),
         dcc.Store(id="transforms", data={}),
         dcc.Store(id="window-ver", data=0),
         dcc.Store(id="selected-tile", data=None),
@@ -393,16 +404,18 @@ def build_app() -> Dash:
         html.Div("credentials stay server-side · cube/output cap 1 GiB",
                  style={"color": "#888", "marginBottom": "18px"}),
 
-        # Five stages as a dbc.Accordion (dash-bootstrap, 2026-12-01): each
-        # section is collapsible from the UI, all open by default; a
-        # dcc.Loading spinner covers the accordion while a stage callback
-        # is running.
+        # Five collapsible stages as native <details>/<summary> (2026-12-01:
+        # dbc.Accordion's Bootstrap CSS/JS does not load in the Jupyter
+        # iframe, so the headers were dead — native details needs no
+        # external assets and works everywhere). All open by default; the
+        # dcc.Loading spinner covers the list while a stage callback runs.
         dcc.Loading(
-        dbc.Accordion([
-        dbc.AccordionItem([
         html.Div([
+        html.Details([
+            html.Summary("1 · Data access", style=_STAGE_HDR),
             html.Div([
-                html.Label("Local directory (server path):"),
+                html.Div([
+                    html.Label("Local directory (server path)", style=_LBL),
                 dcc.Input(id="local-dir", type="text", placeholder="/srv/xrf/scans"),
             ], style={"marginBottom": "8px"}),
             html.Div([
@@ -419,22 +432,27 @@ def build_app() -> Dash:
         ]),
         html.Div(id="fetch-alert", style={"margin": "8px 0"}),
         html.Div(id="file-list"),
-        ], title="1 · Data access", item_id="st1"),
+        dcc.Checklist(id="file-check", options=[], value=[],
+                      labelStyle=_LBL,
+                      style={"maxHeight": "220px", "overflowY": "auto"}),
+            ], open=True),
 
         # ---------------- stage 2: open selected ----------------
-        dbc.AccordionItem([
-        html.Div([
+        html.Details([
+            html.Summary("2 · Open selected data", style=_STAGE_HDR),
+            html.Div([
             html.Button("Open selected data", id="open-btn", n_clicks=0, disabled=True),
             html.Span(" (remote files download to a server temp dir; per-file errors are listed)",
                       style={"color": "#888", "fontSize": "0.85em"}),
         ]),
         html.Div(id="open-alert", style={"margin": "8px 0"}),
         html.Div(id="cube-list"),
-        ], title="2 · Open selected data", item_id="st2"),
+            ], open=True),
 
         # ---------------- stage 3: calibration ----------------
-        dbc.AccordionItem([
-        html.Div([
+        html.Details([
+            html.Summary("3 · Calibration", style=_STAGE_HDR),
+            html.Div([
             html.Span(id="cal-badge", style={"marginRight": "14px", "color": "#6c6"}),
             html.Button("Align maps", id="align-btn", n_clicks=0, disabled=True),
         ]),
@@ -459,11 +477,12 @@ def build_app() -> Dash:
         # the calibration rows below (layout shift, request 2026-11-30)
         html.Div(id="align-alert", style={"margin": "8px 0", "minHeight": "1.4em"}),
         html.Div(id="cal-rows"),
-        ], title="3 · Calibration", item_id="st3"),
+            ], open=True),
 
         # ---------------- stage 4: alignment ----------------
-        dbc.AccordionItem([
-        html.Div(id="align-note", style={"color": "#fc6"}),
+        html.Details([
+            html.Summary("4 · Alignment", style=_STAGE_HDR),
+            html.Div(id="align-note", style={"color": "#fc6"}),
         html.Div([
             html.Div([
                 html.Label("tile (ctrl/shift+click sul canvas per multi-select): "),
@@ -544,11 +563,12 @@ def build_app() -> Dash:
             html.Span(" keV window (± half-width around the center)",
                       style={"color": "#888", "fontSize": "0.85em"}),
         ], style={"marginTop": "10px", "alignItems": "center"}),
-        ], title="4 · Alignment", item_id="st4"),
+            ], open=True),
 
-        # ---------------- export ----------------
-        dbc.AccordionItem([
-        html.Div([
+        # ---------------- stage 5: export ----------------
+        html.Details([
+            html.Summary("5 · Export", style=_STAGE_HDR),
+            html.Div([
             dcc.RadioItems(id="out-fmt", value="ome", style={"display": "inline-block"},
                            labelStyle=_LBL,
                            options=[
@@ -562,10 +582,15 @@ def build_app() -> Dash:
                              "color": _INPUT_TEXT}),
             html.Button("Generate mosaic", id="gen-btn", n_clicks=0, disabled=True,
                         style={"marginLeft": "12px"}),
+            html.Button("Metadati only (JSON+XML)", id="meta-btn", n_clicks=0,
+                        title="scrive <nome>.metadata.json e .xml con file usati, allineamenti "
+                              "e calibrazioni: da soli bastano a ricreare il mosaico",
+                        style={"marginLeft": "8px"}),
         ], style={"marginTop": "16px"}),
         html.Div(id="export-alert", style={"margin": "8px 0"}),
-        ], title="Export", item_id="st5"),
-        ], active_item=["st1", "st2", "st3", "st4", "st5"], always_open=True),
+        html.Div(id="meta-alert", style={"margin": "8px 0"}),
+            ], open=True),
+        ]),
          type="circle", color=_ACCENT),
         ], style={"maxWidth": "1100px", "margin": "0 auto", "padding": "12px",
                   "fontFamily": "system-ui, sans-serif", "color": "#eee"}),
@@ -586,6 +611,8 @@ def build_app() -> Dash:
     # ---------------------------------------------------------- stage 1: fetch
     @app.callback([Output("fetch-alert", "children"),
                    Output("file-list", "children"),
+                   Output("file-check", "options"),
+                   Output("file-check", "value"),
                    Output("open-btn", "disabled")],
                   [Input("token", "data"),
                    Input("fetch-btn", "n_clicks")],
@@ -594,19 +621,15 @@ def build_app() -> Dash:
                    State("allow-http", "value")])
     def _fetch(token, n, local_dir, webdav_url, webdav_user, webdav_pass, allow_http):
         if not n:
-            return no_update, no_update, no_update
+            return (no_update,) * 5
         out = logic.fetch_listing(_session(token), local_dir, webdav_url,
                                   webdav_user, webdav_pass, allow_http=bool(allow_http))
         if out["status"] == "error":
-            return _alert(out["error"], "bad"), no_update, True
+            return _alert(out["error"], "bad"), (no_update,) * 3, True
         names = [e["name"] for e in out["entries"]]
         return _alert(f"Listed {len(names)} supported file(s) — metadata only, nothing downloaded.",
                       "good"), \
-            [html.Div(f"{len(names)} file(s):"),
-             dcc.Checklist(id="file-check", options=names, value=names,
-                           labelStyle=_LBL,
-                           style={"maxHeight": "220px", "overflowY": "auto"})], \
-            False
+            html.Div(f"{len(names)} file(s):"), names, names, False
 
     # ---------------------------------------------------------- stage 2: open
     @app.callback([Output("open-alert", "children"),
@@ -620,7 +643,35 @@ def build_app() -> Dash:
                    State("map-min", "value"), State("map-max", "value")])
     def _open(token, n, selected, map_cmap, map_log, map_min, map_max):
         if not n:
-            return (no_update,) * 5
+            # Refresh restore (2026-12-01): token trigger with a live
+            # session that still has opened cubes -> rebuild the stage 2/3
+            # UI from the session (no re-download) instead of going blank.
+            s = store.get(token)
+            if s is None or not s.cubes:
+                return (no_update,) * 5
+            vmin = _num(map_min); vmax = _num(map_max)
+            if vmin is not None and vmax is not None and vmin > vmax:
+                vmin, vmax = vmax, vmin
+            rows, cal_rows = [], []
+            for i in range(len(s.cubes)):
+                st = logic.tile_state(s, i)
+                cal_rows.extend(_tile_row(i, st, s.cubes[i], map_cmap or "greys_r",
+                                          bool(map_log), vmin, vmax))
+                rows.append(html.Div([
+                    html.B(f"{i}. {st['name']}"),
+                    html.Span(f"  {st['shape'][0]}×{st['shape'][1]}×{st['shape'][2]} · "
+                              f"{'calibrated' if st['calibrated'] else 'NOT calibrated'}"
+                              + (" · no mask → assumed fully acquired" if not st["has_mask"] else ""),
+                              style={"color": "#999"}),
+                ]))
+            errs = "\n".join(f"- {k}: {v}" for k, v in s.cube_errors.items())
+            ok = logic.all_calibrated(s)
+            return (_alert(f"Session restored: {len(s.cubes)} cube(s) still open — "
+                           f"nothing was re-downloaded."
+                           + (f" Skipped:\n{errs}" if errs else ""),
+                           "good" if not errs else "warn"),
+                    rows, cal_rows,
+                    ("All calibrated ✓" if ok else "calibration pending…"), not ok)
         s = _session(token)
         out = logic.open_selected(s, selected or [])
         if out["status"] == "error":
@@ -718,9 +769,14 @@ def build_app() -> Dash:
         if "ref-add" in ev:
             i = ev["ref-add"]["index"]
             if i < n:
-                c, e = c_vals[i], e_vals[i]
-                if c is not None and str(e).strip():
-                    pair = [int(float(c)), str(e).strip()]
+                c_s = str(c_vals[i]).strip() if c_vals[i] is not None else ""
+                e_s = str(e_vals[i]).strip()
+                try:
+                    ch = int(float(c_s))
+                except ValueError:
+                    ch = None
+                if ch is not None and ch >= 0 and ch == float(c_s) and e_s:
+                    pair = [ch, e_s]
                     if pair not in new_points[i]:  # no silent duplicates
                         new_points[i].append(pair)
                     touched.add(i)
@@ -753,6 +809,19 @@ def build_app() -> Dash:
                   [Input("token", "data"), Input("align-btn", "n_clicks")])
     def _align(token, n):
         if not n:
+            # Refresh restore (2026-12-01): rebuild the stage-4 UI from a
+            # live session that is already aligned — positions kept, no
+            # re-cascade.
+            s = store.get(token)
+            if s is not None and s.align_ready:
+                transforms = {str(i): dict(t) for i, t in s.transforms.items()}
+                opts = [{"label": f"tile {i} · {nm}", "value": i}
+                        for i, nm in enumerate(s.cube_names)]
+                return (_alert(f"Session restored: alignment active — "
+                               f"{len(opts)} tile(s), positions kept.", "good"),
+                        "Alignment restored — existing positions kept.",
+                        "drag to place · arrow keys nudge (Shift = 10 px) · releases snap to integer pixels",
+                        opts, False, transforms)
             return (no_update,) * 6
         s = _session(token)
         out = logic.begin_alignment(s)
@@ -935,6 +1004,18 @@ def build_app() -> Dash:
     # ------------------------------------------------------------------ export
     # The extension is owned by the code from the chosen format
     # (logic.final_output_path, 2026-12-01): the user types a base name only.
+    @app.callback(Output("meta-alert", "children"),
+                  [Input("token", "data"), Input("meta-btn", "n_clicks")],
+                  [State("out-name", "value")])
+    def _export_meta(token, n, name):
+        if not n:
+            return no_update
+        out = logic.export_metadata(_session(token), (name or "").strip())
+        if out["status"] == "error":
+            return _alert(out["error"], "bad")
+        return _alert("wrote " + " and ".join(out["paths"])
+                      + f" ({out['bytes'][0] // 1024} KiB + {out['bytes'][1] // 1024} KiB)", "good")
+
     @app.callback(Output("export-alert", "children"),
                   [Input("token", "data"), Input("gen-btn", "n_clicks")],
                   [State("out-fmt", "value"), State("out-name", "value")])

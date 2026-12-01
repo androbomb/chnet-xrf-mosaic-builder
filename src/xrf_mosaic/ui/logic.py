@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+import json
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -221,6 +222,14 @@ def begin_alignment(sess) -> dict:
     No auto-registration (DEFER decision): tiles start in a visual cascade;
     the user drags them to the final geometry.
     """
+    if sess.align_ready:
+        # idempotent: re-clicking "Align maps" (e.g. after a page refresh
+        # restore) must NOT reset the user's alignment to the cascade.
+        return _ok(pitch_note="Alignment already active — existing tile positions kept.",
+                   tiles=[{"i": i, "name": sess.cube_names[i],
+                           "w": sess.cubes[i].array.shape[1],
+                           "h": sess.cubes[i].array.shape[0]}
+                          for i in range(len(sess.cubes))])
     if not all_calibrated(sess):
         return _err("All tiles need a valid m/q calibration before aligning.")
     depths = {c.array.shape[-1] for c in sess.cubes}
@@ -314,6 +323,73 @@ def _sha256(path: Path) -> str | None:
         return None
 
 
+def _build_metadata(sess, tiles, result, energy, m_f, q_f) -> dict:
+    """Mosaic provenance metadata (data_contract "Mosaic output").
+
+    Per-input file, hash and applied transform (incl. display-only
+    z/opacity/visible) — enough to recreate the mosaic from the metadata
+    alone (request 2026-12-01).
+    """
+    provenance = {
+        "tool": f"chnet-xrf-mosaic-builder {__version__}",
+        "algorithm": {"grid_harmonization": "conservative_rebin (fractional bin overlap)",
+                      "overlap_policy": "unweighted_mean",
+                      "rounding": "half_up",
+                      "equal_pixel_assumption": True,
+                      "mask_assumption": {sess.cube_names[i]: "fully acquired (no mask in file)"
+                                          for i, c in enumerate(sess.cubes) if c.mask is None},
+                      "recreate": ("open each input file, apply its transform "
+                                   "(x, y in target pixels, rot90 = clockwise 90deg, "
+                                   "flip_x/flip_y = pre-rotate flips), then merge with "
+                                   "grid_harmonization + overlap_policy")},
+        "origin_xy": list(result.origin_xy),
+        "coordinate_system": "transformed aligned tile pixels",
+        "inputs": [],
+    }
+    for i, t in enumerate(tiles):
+        c = sess.cubes[i]
+        cal = sess.cal[i]
+        provenance["inputs"].append({
+            "name": sess.cube_names[i], "file": str(c.path),
+            "format": (c.metadata or {}).get("source_format"),
+            "sha256": _sha256(c.path),
+            "original_m": c.calibration_m, "original_q": c.calibration_q,
+            "applied_m": cal["m"], "applied_q": cal["q"],
+            "provenance": cal["provenance"],
+            "reference_residual_keV": cal["residual"],
+            "transform": {"x": t.x, "y": t.y, "rot90": t.rot90,
+                          "flip_x": t.flip_x, "flip_y": t.flip_y,
+                          "z": sess.transforms[i].get("z", 0),
+                          "opacity": sess.transforms[i].get("opacity", 1.0),
+                          "visible": sess.transforms[i].get("visible", True)},
+            "source_energy_edges": [float(result.energy_edges[0]), float(result.energy_edges[-1])],
+        })
+    H, W, D = result.counts.shape
+    metadata = {
+        # xrfraw.io._attrs requires these top-level keys on every written file
+        "format": "data-only",
+        "source_file": "chnet-xrf-mosaic-builder",
+        "n_channels": int(D),
+        "dtype": str(result.counts.dtype),
+        "n_events": int(result.counts.sum()),
+        "software": f"chnet-xrf-mosaic-builder {__version__}",
+        "created_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "calibration": {"m": m_f, "q": q_f, "convention": "bin-mean",
+                        "energy_unit": "keV",
+                        "provenance": "mosaic target-bin centres (post-rebin)"},
+        # mosaic-specific provenance (data_contract "Mosaic output")
+        "provenance": provenance,
+        "mosaic": {"m_target": m_f, "q_target": q_f,
+                   "overlap_policy": "unweighted_mean", "rounding": "half_up"},
+    }
+    x_axis = np.arange(W, dtype=np.float64)
+    y_axis = np.arange(H, dtype=np.float64)
+    metadata["grid"] = {"x_min": float(x_axis[0]), "x_step": 1.0,
+                        "y_min": float(y_axis[0]), "y_step": 1.0}
+    metadata["units"] = {"x": "pixel", "y": "pixel"}
+    return metadata
+
+
 def generate_mosaic(sess, fmt: str, out_path: str) -> dict:
     """Preflight -> merge -> atomic write -> read-back verification (T22 core)."""
     if not sess.align_ready or not sess.tiles:
@@ -337,61 +413,14 @@ def generate_mosaic(sess, fmt: str, out_path: str) -> dict:
     if result.counts.nbytes > MAX_CUBE_BYTES:
         return _err(f"Mosaic is ~{result.counts.nbytes // (1024 * 1024)} MB; "
                     f"exceeds the {MAX_CUBE_BYTES // (1024 * 1024)} MB output cap.")
-    # provenance (data_contract: mosaic output)
-    provenance = {
-        "tool": f"chnet-xrf-mosaic-builder {__version__}",
-        "algorithm": {"grid_harmonization": "conservative_rebin (fractional bin overlap)",
-                      "overlap_policy": "unweighted_mean",
-                      "rounding": "half_up",
-                      "equal_pixel_assumption": True,
-                      "mask_assumption": {sess.cube_names[i]: "fully acquired (no mask in file)"
-                                          for i, c in enumerate(sess.cubes) if c.mask is None}},
-        "origin_xy": list(result.origin_xy),
-        "coordinate_system": "transformed aligned tile pixels",
-        "inputs": [],
-    }
-    for i, t in enumerate(tiles):
-        c = sess.cubes[i]
-        cal = sess.cal[i]
-        provenance["inputs"].append({
-            "name": sess.cube_names[i], "file": str(c.path),
-            "format": (c.metadata or {}).get("source_format"),
-            "sha256": _sha256(c.path),
-            "original_m": c.calibration_m, "original_q": c.calibration_q,
-            "applied_m": cal["m"], "applied_q": cal["q"],
-            "provenance": cal["provenance"],
-            "reference_residual_keV": cal["residual"],
-            "transform": {"x": t.x, "y": t.y, "rot90": t.rot90,
-                          "flip_x": t.flip_x, "flip_y": t.flip_y},
-            "source_energy_edges": [float(result.energy_edges[0]), float(result.energy_edges[-1])],
-        })
     energy = result.energy
-    m_f = float(energy[1] - energy[0]) if D > 1 else float(result.energy_edges[1] - result.energy_edges[0])
+    m_f = float(energy[1] - energy[0]) if D > 1 else \
+        float(result.energy_edges[1] - result.energy_edges[0])
     q_f = float(energy[0])
-    metadata = {
-        # xrfraw.io._attrs requires these top-level keys on every written file
-        "format": "data-only",
-        "source_file": "chnet-xrf-mosaic-builder",
-        "n_channels": int(D),
-        "dtype": str(result.counts.dtype),
-        "n_events": int(result.counts.sum()),
-        "software": f"chnet-xrf-mosaic-builder {__version__}",
-        "created_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "calibration": {"m": m_f, "q": q_f, "convention": "bin-mean",
-                        "energy_unit": "keV",
-                        "provenance": "mosaic target-bin centres (post-rebin)"},
-        # mosaic-specific provenance (data_contract "Mosaic output")
-        "provenance": provenance,
-        "mosaic": {"m_target": m_f, "q_target": q_f,
-                   "overlap_policy": "unweighted_mean", "rounding": "half_up"},
-    }
     x_axis = np.arange(W, dtype=np.float64)
     y_axis = np.arange(H, dtype=np.float64)
-    units = {"x": "pixel", "y": "pixel"}
     mask = result.mask
-    metadata["grid"] = {"x_min": float(x_axis[0]), "x_step": 1.0,
-                        "y_min": float(y_axis[0]), "y_step": 1.0}
-    metadata["units"] = units
+    metadata = _build_metadata(sess, tiles, result, energy, m_f, q_f)
     try:
         from xrfraw import Dataset, write_dataset
         ds = Dataset(img=result.counts, channel=np.arange(D, dtype=np.int64),
@@ -447,6 +476,72 @@ def generate_mosaic(sess, fmt: str, out_path: str) -> dict:
 _FMT_EXT = {"ome": ".ome.tif", "npz": ".npz", "h5": ".h5", "fits": ".fits"}
 _STRIP_EXTS = (".ome.tif", ".ome.tiff", ".tif", ".tiff", ".npz",
                ".h5", ".hdf5", ".fits", ".fit")
+
+
+
+def _xml_text(v) -> str:
+    if v is None:
+        return ""
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    return str(v)
+
+
+def _to_xml(metadata: dict) -> str:
+    """JSON-safe metadata dict -> XML document (stdlib only, no deps)."""
+    import xml.etree.ElementTree as ET
+
+    def build(parent, value):
+        if isinstance(value, dict):
+            for k, v in value.items():
+                build(ET.SubElement(parent, str(k)), v)
+        elif isinstance(value, (list, tuple)):
+            for v in value:
+                build(ET.SubElement(parent, "item"), v)
+        else:
+            parent.text = _xml_text(value)
+
+    root = ET.Element("xrf_mosaic_metadata")
+    build(root, metadata)
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n'
+            + ET.tostring(root, encoding="unicode") + "\n")
+
+
+def export_metadata(sess, stem: str) -> dict:
+    """Metadata-only export: ``<stem>.metadata.json`` + ``<stem>.metadata.xml``
+    carrying everything needed to recreate the mosaic (input files + hashes,
+    per-tile transforms, calibration, grid) (request 2026-12-01)."""
+    if not sess.align_ready or not sess.tiles:
+        return _err("Align the tiles first (stage 3 -> Align maps).")
+    tiles = [dataclasses.replace(t, x=sess.transforms[i]["x"],
+                                 y=sess.transforms[i]["y"],
+                                 rot90=sess.transforms[i]["rot90"],
+                                 flip_x=sess.transforms[i]["flip_x"],
+                                 flip_y=sess.transforms[i]["flip_y"])
+             for i, t in enumerate(sess.tiles)]
+    try:
+        result = merge_tiles(tiles)
+    except Exception as exc:
+        return _err(f"Merge: {type(exc).__name__}: {exc}")
+    H, W, D = result.counts.shape
+    energy = result.energy
+    m_f = float(energy[1] - energy[0]) if D > 1 else \
+        float(result.energy_edges[1] - result.energy_edges[0])
+    q_f = float(energy[0])
+    metadata = _build_metadata(sess, tiles, result, energy, m_f, q_f)
+    stem = (stem or "").strip() or "mosaic"
+    base = Path(stem).expanduser()
+    base.parent.mkdir(parents=True, exist_ok=True)
+    jp, xp = Path(stem + ".metadata.json"), Path(stem + ".metadata.xml")
+    if jp.exists() or xp.exists():
+        return _err(f"Destination already exists: {jp} or {xp} (no implicit overwrite).")
+    try:
+        jp.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+        xp.write_text(_to_xml(metadata), encoding="utf-8")
+    except Exception as exc:
+        return _err(f"Write: {type(exc).__name__}: {exc}")
+    return _ok(paths=[str(jp), str(xp)],
+               bytes=[jp.stat().st_size, xp.stat().st_size])
 
 
 def final_output_path(name, fmt):

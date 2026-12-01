@@ -141,3 +141,28 @@ def test_final_output_path_derives_extension():
         assert False, "unknown format must raise"
     except ValueError:
         pass
+
+
+def test_export_metadata_json_and_xml(tmp_path):
+    """Metadata-only export (request 2026-12-01): JSON + XML both parse and
+    carry the per-input file/transform provenance."""
+    s = setup_session(tmp_path)
+    assert logic.set_transform(s, 1, {"x": 10, "y": 5})["status"] == "ok"
+    out = logic.export_metadata(s, str(tmp_path / "meta"))
+    assert out["status"] == "ok", out
+    jp, xp = out["paths"]
+    import json
+    import xml.etree.ElementTree as ET
+    from pathlib import Path
+    meta = json.loads(Path(jp).read_text())
+    ins = meta["provenance"]["inputs"]
+    assert [t["name"] for t in ins] == ["t1.npz", "t2.npz"]
+    assert ins[1]["transform"]["x"] == 10 and ins[1]["transform"]["y"] == 5
+    assert ins[0]["transform"]["rot90"] == 0
+    root = ET.parse(xp).getroot()
+    assert root.tag == "xrf_mosaic_metadata"
+    assert root.find("provenance") is not None
+    assert root.find("grid") is not None
+    # refuses to overwrite existing metadata files
+    err = logic.export_metadata(s, str(tmp_path / "meta"))
+    assert err["status"] == "error" and "exists" in err["error"]

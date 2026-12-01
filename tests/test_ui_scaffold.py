@@ -1,5 +1,5 @@
-"""Scaffold test for the M4 Dash app (five stages as a dbc.Accordion, open
-by default; stage-driven layout).
+"""Scaffold test for the M4 Dash app (five collapsible stages as native
+<details>, open by default; stage-driven layout).
 
 These tests pin the invariants that matter for the rest of the codebase.
 """
@@ -75,22 +75,24 @@ def test_stage3_map_controls_present():
         assert cid in ids, f"missing map display control {cid}"
 
 
-def test_sections_are_open_by_default_accordions():
-    """Each stage section is a dbc.AccordionItem (collapsible from the UI),
-    all open by default so first paint is unchanged."""
-    import dash_bootstrap_components as dbc
+def test_sections_are_open_by_default_details():
+    """Each stage section is a native <details> (collapsible from the UI
+    with no Bootstrap CSS/JS — it must work in the Jupyter iframe), all
+    open by default so first paint is unchanged."""
+    from dash import html
     # walk the component-instance tree (Dash 4.5 to_plotly_json() stringifies
     # children, so it cannot be walked as a dict tree)
-    items, accordion = [], None
+    items, titles = [], []
     stack = [build_app().layout]
     while stack:
         n = stack.pop()
         if n is None:
             continue
-        if isinstance(n, dbc.AccordionItem):
+        if isinstance(n, html.Details):
             items.append(n)
-        if isinstance(n, dbc.Accordion):
-            accordion = n
+            ch = n.children
+            if ch and isinstance(ch, (list, tuple)) and isinstance(ch[0], html.Summary):
+                titles.append(ch[0].children)
         ch = getattr(n, "children", None)
         if ch is None:
             continue
@@ -98,10 +100,10 @@ def test_sections_are_open_by_default_accordions():
             stack.extend(ch)
         else:
             stack.append(ch)
-    assert len(items) == 5, f"expected 5 accordion sections, found {len(items)}"
-    assert accordion is not None, "missing dbc.Accordion"
-    active = set(accordion.active_item or [])  # dbc 2.x renamed the prop
-    assert active == {it.item_id for it in items}, "sections must start open"
+    assert len(items) == 5, f"expected 5 collapsible sections, found {len(items)}"
+    assert all(it.open for it in items), "sections must start open"
+    assert set(titles) == {"1 · Data access", "2 · Open selected data",
+                           "3 · Calibration", "4 · Alignment", "5 · Export"}, titles
 
 
 def _raw_callback(app, key):
@@ -421,3 +423,38 @@ def test_ctl_multi_select_applies_to_all_selected(tmp_path, monkeypatch):
     new_t, _ = cb(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1.0, [1], "", s.id, [0],
                   dict(new_t))
     assert new_t["0"]["rot90"] == (base2 + 1) % 4  # screen-counter-clockwise
+
+
+def test_refresh_restore_rebuilds_stage_ui(tmp_path):
+    """Refresh restore (2026-12-01): a token trigger WITHOUT a button click
+    rebuilds the stage 4 UI from a live session that is already aligned
+    (positions kept, no re-cascade) and the stage 2/3 rows from the opened
+    cubes. Re-clicking "Align maps" must also not reset the alignment."""
+    import test_generate_mosaic as tgm
+    from xrf_mosaic.ui import app as ui_app
+    from xrf_mosaic.ui import logic
+    s = tgm.setup_session(tmp_path)
+    ui_app.store._sessions[s.id] = s
+    app = build_app()
+    try:
+        def raw(name):
+            k = next(k for k, v in app.callback_map.items()
+                     if getattr(v["callback"], "__wrapped__",
+                                v["callback"]).__name__ == name)
+            return _raw_callback(app, k)
+
+        out = raw("_align")(s.id, None)
+        alert, note, status, opts, gen_dis, transforms = out
+        assert len(opts) == 2, opts
+        assert gen_dis is False
+        assert transforms[str(1)]["x"] == s.transforms[1]["x"], "positions must be kept"
+
+        out5 = raw("_open")(s.id, None, [], "greys_r", True, None, None)
+        assert len(out5) == 5 and len(out5[1]) == 2, "two restored cube rows"
+
+        x_before = s.transforms[1]["x"]
+        b = logic.begin_alignment(s)
+        assert b["status"] == "ok" and "already active" in b["pitch_note"]
+        assert s.transforms[1]["x"] == x_before, "no re-cascade on re-click"
+    finally:
+        ui_app.store._sessions.pop(s.id, None)
