@@ -843,7 +843,11 @@ def build_app() -> Dash:
                   [State({"type": "cal-m", "index": ALL}, "value"),
                    State({"type": "cal-q", "index": ALL}, "value"),
                    State({"type": "ref-points", "index": ALL}, "data")])
-    def _apply_cal(token, triggers, m_vals, q_vals, points_l, ax_vals):
+    def _apply_cal(token, triggers, ax_vals, m_vals, q_vals, points_l):
+        # NOTE: parameter order follows the declared inputs (spec-ax is the
+        # 3rd input, ref-points the last State). A 2026-12-01d misalignment
+        # here made m_vals receive the spec-ax list -> "m/q: Expected a
+        # number, got []" and ref-points never reached the fit.
         ctx = callback_context
         trig = ctx.triggered or []
         # apply-cal: click (truthy n_clicks); spec-ax: any change (the value

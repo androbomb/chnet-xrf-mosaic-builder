@@ -483,7 +483,7 @@ def test_apply_cal_flips_row_badge(tmp_path, monkeypatch):
 
     with_ctx('{"index":0,"type":"apply-cal"}.n_clicks')
     statuses, figs, badge_txt, badge_style, glob, dis = cb(
-        s.id, [1, 0], ["0.01", "0.05"], ["0.05", "0.1"], [[], []], [[], []])
+        s.id, [1, 0], [None, None], ["0.01", "0.05"], ["0.05", "0.1"], [[], []])
     assert "calibrated (manual)" in str(badge_txt[0])
     assert badge_style[0] == {"color": "#6c6"}
     from dash import no_update
@@ -514,8 +514,8 @@ def test_apply_cal_adc_toggle(tmp_path, monkeypatch):
 
     # toggle ON: raw ADC axis, x from channel 0
     with_ctx('{"index":0,"type":"spec-ax"}.value', ["adc"])
-    statuses, figs, *_ = cb(s.id, [0, 0], [None, None], [None, None], [[], []],
-                            [["adc"], []])
+    statuses, figs, *_ = cb(s.id, [0, 0], [["adc"], []], [None, None], [None, None],
+                            [[], []])
     fig = figs[0]
     assert fig is not no_update
     assert "ADC" in str(fig.layout.xaxis.title.text)
@@ -526,6 +526,41 @@ def test_apply_cal_adc_toggle(tmp_path, monkeypatch):
     statuses, figs, *_ = cb(s.id, [0, 0], [None, None], [None, None], [[], []],
                             [[], []])
     assert "keV" in str(figs[0].layout.xaxis.title.text)
+    ui_app.store._sessions.pop(s.id, None)
+
+
+def test_apply_cal_refpoints_fit(tmp_path, monkeypatch):
+    """2 reference points + empty m/q -> fit from the points (2026-12-01f).
+
+    Regression for the user bug: after the 2026-12-01d spec-ax input
+    shifted the callback params, m/q received the spec-ax list and the
+    fit never ran -> 'm/q: Expected a number, got []'.
+    """
+    from types import SimpleNamespace
+    import test_generate_mosaic as tgm
+    from xrf_mosaic.ui import app as ui_app
+    s = tgm.setup_session(tmp_path)
+    s.cal[0] = {"m": None, "q": None, "provenance": "none"}  # no metadata calib
+    ui_app.store._sessions[s.id] = s
+    app = build_app()
+    key = next(k for k, v in app.callback_map.items()
+               if getattr(v["callback"], "__wrapped__", v["callback"]).__name__
+               == "_apply_cal")
+    cb = _raw_callback(app, key)
+    monkeypatch.setattr(
+        ui_app, "callback_context",
+        SimpleNamespace(triggered=[{"prop_id": '{"index":0,"type":"apply-cal"}.n_clicks',
+                                    "value": 1}]))
+    # two reference points within the fixture's 60-channel depth, m/q left
+    # empty -> must fit from the points (user's file is 500 deep: 42->3.692,
+    # 133->10.551 keV; the channel numbers don't matter to this code path).
+    # (ALL-State shape: list per tile, each tile data = list of [ch, keV] pairs)
+    statuses, figs, badge_txt, *_ = cb(
+        s.id, [1, 0], [[], []], ["", ""], ["", ""],
+        [[[10, "3.692"], [40, "10.551"]], []])
+    assert "Expected a number" not in str(statuses[0])
+    assert s.cal[0]["provenance"] == "fit"
+    assert "calibrated (fit)" in str(badge_txt[0])
     ui_app.store._sessions.pop(s.id, None)
 
 
