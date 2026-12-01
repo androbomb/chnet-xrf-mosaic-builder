@@ -48,6 +48,15 @@ _LBL = {"color": "#ddd"}
 _TOOL_BTN = {"height": "28px", "display": "inline-flex", "alignItems": "center",
              "padding": "0 8px"}
 
+# bottom-of-stage-5 download buttons: look like buttons, act as links
+_DL_BTN = {"display": "inline-block", "padding": "6px 14px", "marginRight": "10px",
+           "border": "1px solid #2a5", "borderRadius": "6px", "background": "#123",
+           "color": "#7f7", "textDecoration": "none", "fontSize": "0.95em"}
+_DL_BTN_OFF = {"display": "inline-block", "padding": "6px 14px", "marginRight": "10px",
+               "border": "1px solid #444", "borderRadius": "6px", "background": "#111",
+               "color": "#666", "textDecoration": "none", "fontSize": "0.95em",
+               "pointerEvents": "none"}
+
 _CMAPS = [
     {"label": "grey (white max, black min)", "value": "greys_r"},
     {"label": "jet", "value": "Jet"},
@@ -112,8 +121,13 @@ def _idx_from_prop(prop_id: str) -> int | None:
     return int(m.group(1) or m.group(2))
 
 
-def _spectrum_figure(cube, m, q):
-    if m is not None and q is not None:
+def _spectrum_figure(cube, m, q, adc: bool = False):
+    # adc=True: raw channel axis (2026-12-01d) — redo a bad calibration by
+    # reading peak channels off the raw spectrum
+    if adc:
+        x, y = spectrum_series(cube.array)
+        xlabel = "channel (ADC)"
+    elif m is not None and q is not None:
         x, y = spectrum_series(cube.array, energy=cube.energy, m=m, q=q)
         xlabel = "energy (keV)"
     else:
@@ -287,6 +301,13 @@ def _tile_row(i: int, info: dict, cube,
                 html.Div([
                     html.Button("Apply calibration", id={"type": "apply-cal", "index": i},
                                 n_clicks=0),
+                    # raw-ADC x-axis toggle: read peak channels off the raw
+                    # spectrum to redo a bad calibration (2026-12-01d)
+                    dcc.Checklist(id={"type": "spec-ax", "index": i}, value=[],
+                                  options=[{"label": "asse x = ADC (canali grezzi)",
+                                            "value": "adc"}],
+                                  labelStyle=_LBL,
+                                  style={"display": "inline-block", "marginLeft": "10px"}),
                     dcc.Graph(id={"type": "cal-spec", "index": i},
                               figure=_spectrum_figure(cube, info["m"], info["q"]),
                               config={"displayModeBar": False}),
@@ -444,6 +465,12 @@ def build_app() -> Dash:
         dcc.Checklist(id="file-check", options=[], value=[],
                       labelStyle=_LBL,
                       style={"maxHeight": "220px", "overflowY": "auto"}),
+            # really frees RAM: drops opened cubes (numpy arrays), calibration,
+            # transforms, window, credentials from the session (2026-12-01d)
+            html.Button("⌫ svuota memoria", id="clear-mem-btn", n_clicks=0,
+                        title="libera dalla RAM tutti i cubi aperti, calibrazioni, "
+                              "trasformazioni e credenziali della sessione",
+                        style={"marginTop": "10px"}),
             ], open=True),
 
         # ---------------- stage 2: open selected ----------------
@@ -607,6 +634,15 @@ def build_app() -> Dash:
         ], style={"marginTop": "16px"}),
         html.Div(id="export-alert", style={"margin": "8px 0"}),
         html.Div(id="meta-alert", style={"margin": "8px 0"}),
+        # persistent download buttons: one for the generated mosaic file,
+        # one for the metadata JSON (2026-12-01d). They arm (green) as soon
+        # as the matching artifact exists, then link the /download route.
+        html.Div([
+            html.A(id="dl-file", children="⬇ scarica il file generato", href="",
+                   style=_DL_BTN_OFF),
+            html.A(id="dl-meta", children="⬇ scarica i metadati (JSON)", href="",
+                   style=_DL_BTN_OFF),
+        ], style={"marginTop": "12px"}),
             ], open=True),
         ]),
          type="circle", color=_ACCENT),
@@ -625,6 +661,51 @@ def build_app() -> Dash:
 
     def _session(token):
         return store.get_or_create(token)[0]
+
+    # --------------------------------------------------- clear session (RAM)
+    @app.callback([Output("fetch-alert", "children"),
+                   Output("file-list", "children"),
+                   Output("file-check", "options"),
+                   Output("file-check", "value"),
+                   Output("open-btn", "disabled"),
+                   Output("open-alert", "children"),
+                   Output("cube-list", "children"),
+                   Output("cal-rows", "children"),
+                   Output("cal-badge", "children"),
+                   Output("align-btn", "disabled"),
+                   Output("align-alert", "children"),
+                   Output("canvas", "children"),
+                   Output("canvas-status", "children"),
+                   Output("sel-tile", "options"),
+                   Output("sel-tile", "value"),
+                   Output("transforms", "data"),
+                   Output("selected-tile", "data"),
+                   Output("gen-btn", "disabled"),
+                   Output("export-alert", "children"),
+                   Output("meta-alert", "children"),
+                   Output("dl-file", "href"),
+                   Output("dl-file", "children"),
+                   Output("dl-file", "style"),
+                   Output("dl-meta", "href"),
+                   Output("dl-meta", "children"),
+                   Output("dl-meta", "style")],
+                  [Input("clear-mem-btn", "n_clicks")],
+                  [State("token", "data")])
+    def _clear_mem(n, token):
+        if not n:
+            return (no_update,) * 26
+        logic.clear_session(_session(token))
+        return (_alert("Memoria svuotata: cubi, calibrazioni, trasformazioni e "
+                       "credenziali liberati dalla RAM.", "good"),
+                None, [], [], True,
+                None, None,
+                [], "—", True,
+                None, [], "",
+                [], None, {}, None,
+                True,
+                None, None,
+                "", "⬇ scarica il file generato", dict(_DL_BTN_OFF),
+                "", "⬇ scarica i metadati (JSON)", dict(_DL_BTN_OFF))
 
     # ---------------------------------------------------------- stage 1: fetch
     @app.callback([Output("fetch-alert", "children"),
@@ -725,35 +806,46 @@ def build_app() -> Dash:
                    Output("cal-badge", "children"),
                    Output("align-btn", "disabled")],
                   [Input("token", "data"),
-                   Input({"type": "apply-cal", "index": ALL}, "n_clicks")],
+                   Input({"type": "apply-cal", "index": ALL}, "n_clicks"),
+                   Input({"type": "spec-ax", "index": ALL}, "value")],
                   [State({"type": "cal-m", "index": ALL}, "value"),
                    State({"type": "cal-q", "index": ALL}, "value"),
                    State({"type": "ref-points", "index": ALL}, "data")])
-    def _apply_cal(token, triggers, m_vals, q_vals, points_l):
+    def _apply_cal(token, triggers, m_vals, q_vals, points_l, ax_vals):
         ctx = callback_context
-        fired = [t for t in (ctx.triggered or [])
-                 if t["value"] and _idx_from_prop(t["prop_id"]) is not None
-                 and "apply-cal" in t["prop_id"]]
-        if not fired:
-            n = len(m_vals)
+        trig = ctx.triggered or []
+        # apply-cal: click (truthy n_clicks); spec-ax: any change (the value
+        # itself — [] or ["adc"] — selects the axis, 2026-12-01d)
+        apply_fired = [t for t in trig
+                       if "apply-cal" in t["prop_id"] and t["value"]]
+        ax_fired = [t for t in trig if "spec-ax" in t["prop_id"]]
+        n = len(m_vals)
+        if not apply_fired and not ax_fired:
             return [no_update] * n, [no_update] * n, [no_update] * n, \
                    [no_update] * n, no_update, no_update
-        i = _idx_from_prop(fired[0]["prop_id"])
-        n = len(m_vals)
         s = _session(token)
-        out = logic.apply_calibration(s, i, m_vals[i], q_vals[i], points_l[i] or [])
         statuses, figs = [no_update] * n, [no_update] * n
         badge_txt, badge_style = [no_update] * n, [no_update] * n
-        if out["status"] == "error":
-            statuses[i] = _alert(out["error"], "bad")
-        else:
-            extra = (f" · max residual {out['residual']:.3g} keV over {out['n_points']} pts"
-                     if out.get("residual") is not None else "")
-            statuses[i] = html.Span(
-                f"m={out['m']:.6g}, q={out['q']:.6g} [{out['provenance']}]{extra}")
-            figs[i] = _spectrum_figure(s.cubes[i], s.cal[i]["m"], s.cal[i]["q"])
-            badge_txt[i] = f"calibrated ({out['provenance']})"
-            badge_style[i] = {"color": "#6c6"}
+        if apply_fired:
+            i = _idx_from_prop(apply_fired[0]["prop_id"])
+            out = logic.apply_calibration(s, i, m_vals[i], q_vals[i], points_l[i] or [])
+            if out["status"] == "error":
+                statuses[i] = _alert(out["error"], "bad")
+            else:
+                extra = (f" · max residual {out['residual']:.3g} keV over {out['n_points']} pts"
+                         if out.get("residual") is not None else "")
+                statuses[i] = html.Span(
+                    f"m={out['m']:.6g}, q={out['q']:.6g} [{out['provenance']}]{extra}")
+                figs[i] = _spectrum_figure(s.cubes[i], s.cal[i]["m"], s.cal[i]["q"])
+                badge_txt[i] = f"calibrated ({out['provenance']})"
+                badge_style[i] = {"color": "#6c6"}
+        for t in ax_fired:
+            j = _idx_from_prop(t["prop_id"])
+            if j is None or j >= len(s.cubes):
+                continue
+            cal = s.cal.get(j) or {}
+            figs[j] = _spectrum_figure(s.cubes[j], cal.get("m"), cal.get("q"),
+                                       adc=bool(t.get("value")))
         ok = logic.all_calibrated(s)
         return statuses, figs, badge_txt, badge_style, \
             ("All calibrated ✓" if ok else "calibration pending…"), not ok
@@ -1028,35 +1120,54 @@ def build_app() -> Dash:
     # ------------------------------------------------------------------ export
     # The extension is owned by the code from the chosen format
     # (logic.final_output_path, 2026-12-01): the user types a base name only.
-    @app.callback(Output("meta-alert", "children"),
+    @app.callback([Output("meta-alert", "children"),
+                   Output("dl-meta", "href"),
+                   Output("dl-meta", "children"),
+                   Output("dl-meta", "style")],
                   [Input("token", "data"), Input("meta-btn", "n_clicks")],
-                  [State("out-name", "value")])
-    def _export_meta(token, n, name):
+                  [State("out-name", "value"), State("out-dir", "value")])
+    def _export_meta(token, n, name, out_dir):
         if not n:
-            return no_update
-        out = logic.export_metadata(_session(token), (name or "").strip())
+            return (no_update,) * 4
+        s = _session(token)
+        stem = (name or "").strip()
+        d = (out_dir or "").strip()
+        if d and stem:
+            stem = str(Path(d) / stem)  # same dir as the mosaic file
+        out = logic.export_metadata(s, stem)
         if out["status"] == "error":
-            return _alert(out["error"], "bad")
-        return _alert("wrote " + " and ".join(out["paths"])
-                      + f" ({out['bytes'][0] // 1024} KiB + {out['bytes'][1] // 1024} KiB)", "good")
+            return _alert(out["error"], "bad"), (no_update,) * 3
+        # the JSON is the download artifact; the XML stays on disk (both
+        # paths are listed in the alert). Absolute: send_file resolves
+        # relative paths against the app root, not the CWD.
+        jp = Path(out["paths"][0]).resolve()
+        s.last_meta = (jp.name, str(jp))
+        return (_alert("wrote " + " and ".join(out["paths"])
+                       + f" ({out['bytes'][0] // 1024} KiB + {out['bytes'][1] // 1024} KiB)",
+                       "good"),
+                f"/download/{token}/{Path(jp).name}",
+                f"⬇ scarica {Path(jp).name}", dict(_DL_BTN))
 
-    @app.callback(Output("export-alert", "children"),
+    @app.callback([Output("export-alert", "children"),
+                   Output("dl-file", "href"),
+                   Output("dl-file", "children"),
+                   Output("dl-file", "style")],
                   [Input("token", "data"), Input("gen-btn", "n_clicks")],
                   [State("out-fmt", "value"), State("out-name", "value"),
                    State("out-dir", "value")])
     def _generate(token, n, fmt, name, out_dir):
         if not n:
-            return no_update
+            return (no_update,) * 4
         s = _session(token)
         try:
             p = logic.final_output_path((name or "").strip() or "mosaic", fmt,
                                         (out_dir or "").strip())
         except ValueError as e:
-            return _alert(str(e), "bad")
+            return _alert(str(e), "bad"), (no_update,) * 3
         out = logic.generate_mosaic(s, fmt, p)
         if out["status"] == "error":
-            return _alert(out["error"], "bad")
-        s.last_output = (Path(p).name, str(p))  # for the /download route below
+            return _alert(out["error"], "bad"), (no_update,) * 3
+        s.last_output = (Path(p).name, str(Path(p).resolve()))  # /download route
         v = out["verification"]
         lines = [f"wrote {out['path']} ({out['file_bytes'] // 1024} KiB)",
                  f"shape {out['shape']} · origin {out['origin_xy']} · max coverage {out['coverage_max']}",
@@ -1067,12 +1178,12 @@ def build_app() -> Dash:
             lines.append(out["note"])
         if v["error"]:
             lines.append(f"read-back error: {v['error']}")
-        ok_all = all(v[k] for k in ("counts_exact", "energy_ok", "mask_ok", "total_counts_ok"))
-        # write to disk AND offer a browser download (2026-12-01c)
-        return [_alert("\n".join(lines), "good" if ok_all else "warn"),
-                html.A("scarica il file (download)",
-                       href=f"/download/{token}/{Path(p).name}",
-                       style={"color": "#9cf", "marginLeft": "10px"})]
+        ok_all = all(v[k] for k in ("counts_exact", "energy_ok", "mask_ok",
+                                    "total_counts_ok"))
+        fname = Path(p).name
+        # persistent bottom button arms (2026-12-01d); disk write unchanged
+        return (_alert("\n".join(lines), "good" if ok_all else "warn"),
+                f"/download/{token}/{fname}", f"⬇ scarica {fname}", dict(_DL_BTN))
 
     # ---------------------------------------------------------- preview routes
     # (Stage-3 tile maps are plotly Graphs, not PNG routes; the /tiles route
@@ -1118,13 +1229,16 @@ def build_app() -> Dash:
     @app.server.route("/download/<token>/<path:fname>")
     def _download(token, fname):
         s = store.get(token)
-        if s is None or not s.last_output:
+        if s is None:
             return Response("not found", status=404)
-        saved_name, saved_path = s.last_output
-        # serve only the exact file just generated (no path traversal)
-        if Path(fname).name != saved_name or not Path(saved_path).is_file():
-            return Response("not found", status=404)
-        return send_file(saved_path)
+        # serve only the exact file just generated / exported (no traversal)
+        for saved in (s.last_output, s.last_meta):
+            if not saved:
+                continue
+            saved_name, saved_path = saved
+            if Path(fname).name == saved_name and Path(saved_path).is_file():
+                return send_file(saved_path)
+        return Response("not found", status=404)
 
     return app
 

@@ -59,6 +59,7 @@ class Session:
         self.export_status: dict | None = None
         # last generated mosaic file: (file name, absolute path), for /download
         self.last_output: tuple[str, str] | None = None
+        self.last_meta: tuple[str, str] | None = None
 
     def touch(self) -> None:
         self.last_seen = time.monotonic()

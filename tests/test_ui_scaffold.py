@@ -121,6 +121,21 @@ def test_line_picker_search_and_free_kev_inputs_present():
     assert "line-search" not in ids  # redundant field removed 2026-12-01c
 
 
+def test_clear_mem_and_download_buttons_present():
+    """clear-memory button + persistent file/metadata download buttons
+    (2026-12-01d)."""
+    ids = _layout_ids()
+    for cid in ("clear-mem-btn", "dl-file", "dl-meta"):
+        assert cid in ids, f"missing control {cid}"
+    app = build_app()
+    key = next(k for k, v in app.callback_map.items()
+               if getattr(v["callback"], "__wrapped__", v["callback"]).__name__
+               == "_clear_mem")
+    # the clear callback must reset canvas, rows AND the export download buttons
+    for cid in ("dl-file", "dl-meta", "canvas", "cal-rows"):
+        assert cid in key, key
+
+
 def test_line_dropdown_is_searchable():
     app = build_app()
     found = {}
@@ -468,13 +483,66 @@ def test_apply_cal_flips_row_badge(tmp_path, monkeypatch):
 
     with_ctx('{"index":0,"type":"apply-cal"}.n_clicks')
     statuses, figs, badge_txt, badge_style, glob, dis = cb(
-        s.id, [1, 0], ["0.01", "0.05"], ["0.05", "0.1"], [[], []])
+        s.id, [1, 0], ["0.01", "0.05"], ["0.05", "0.1"], [[], []], [[], []])
     assert "calibrated (manual)" in str(badge_txt[0])
     assert badge_style[0] == {"color": "#6c6"}
     from dash import no_update
     assert badge_txt[1] is no_update  # untouched tile stays no_update
     assert "All calibrated" in str(glob)
     ui_app.store._sessions.pop(s.id, None)
+
+
+def test_apply_cal_adc_toggle(tmp_path, monkeypatch):
+    """spec-ax checkbox switches the spectrum x-axis E(keV) <-> ADC channel
+    (2026-12-01d) so a bad calibration can be redone off the raw peaks."""
+    from types import SimpleNamespace
+    import test_generate_mosaic as tgm
+    from xrf_mosaic.ui import app as ui_app
+    from dash import no_update
+    s = tgm.setup_session(tmp_path)  # both tiles calibrated
+    ui_app.store._sessions[s.id] = s
+    app = build_app()
+    key = next(k for k, v in app.callback_map.items()
+               if getattr(v["callback"], "__wrapped__", v["callback"]).__name__
+               == "_apply_cal")
+    cb = _raw_callback(app, key)
+
+    def with_ctx(prop_id, value):
+        monkeypatch.setattr(
+            ui_app, "callback_context",
+            SimpleNamespace(triggered=[{"prop_id": prop_id, "value": value}]))
+
+    # toggle ON: raw ADC axis, x from channel 0
+    with_ctx('{"index":0,"type":"spec-ax"}.value', ["adc"])
+    statuses, figs, *_ = cb(s.id, [0, 0], [None, None], [None, None], [[], []],
+                            [["adc"], []])
+    fig = figs[0]
+    assert fig is not no_update
+    assert "ADC" in str(fig.layout.xaxis.title.text)
+    assert abs(fig.data[0].x[0] - 0.0) < 1e-9
+    assert figs[1] is no_update  # other tile untouched
+    # toggle OFF: back to the calibrated energy axis
+    with_ctx('{"index":0,"type":"spec-ax"}.value', [])
+    statuses, figs, *_ = cb(s.id, [0, 0], [None, None], [None, None], [[], []],
+                            [[], []])
+    assert "keV" in str(figs[0].layout.xaxis.title.text)
+    ui_app.store._sessions.pop(s.id, None)
+
+
+def test_clear_session_frees_state(tmp_path):
+    """clear_session really frees the in-RAM session state (2026-12-01d)."""
+    import test_generate_mosaic as tgm
+    from xrf_mosaic.ui import logic
+    s = tgm.setup_session(tmp_path)
+    s.last_output = ("out.npz", str(tmp_path / "out.npz"))
+    s.last_meta = ("out.metadata.json", str(tmp_path / "out.metadata.json"))
+    logic.clear_session(s)
+    assert s.cubes == [] and s.cube_names == [] and s.cal == {}
+    assert s.transforms == {} and s.align_ready is False
+    assert s.window is None and s.entries == []
+    assert s.local_directory is None and s.webdav_password is None
+    assert s.last_output is None and s.last_meta is None
+    assert s.id  # the tab token survives
 
 
 def test_refresh_restore_rebuilds_stage_ui(tmp_path):

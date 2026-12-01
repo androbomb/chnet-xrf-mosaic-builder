@@ -209,6 +209,32 @@ def all_calibrated(sess) -> bool:
         c["m"] is not None and c["q"] is not None for c in sess.cal.values())
 
 
+def clear_session(sess) -> None:
+    """Free everything a session holds in RAM (request 2026-12-01d):
+    opened cubes (numpy arrays), calibration, transforms, window,
+    fetched listing, credentials and last export targets. The session id
+    (i.e. the browser tab) is kept so the UI keeps working."""
+    sess.webdav_url = None
+    sess.webdav_username = None
+    sess.webdav_password = None
+    sess.local_directory = None
+    sess.allow_http = False
+    sess.entries = []
+    sess.fetch_status = None
+    sess.fetch_error = None
+    sess.cubes = []
+    sess.cube_names = []
+    sess.cube_errors = {}
+    sess.cal = {}
+    sess.transforms = {}
+    sess.align_ready = False
+    sess.window = None
+    sess.window_ver = 0
+    sess.export_status = None
+    sess.last_output = None
+    sess.last_meta = None
+
+
 def _pitch(axis: np.ndarray | None) -> float | None:
     a = np.asarray(axis, dtype=np.float64) if axis is not None else None
     if a is None or a.size < 2 or not np.all(np.diff(a) > 0):
