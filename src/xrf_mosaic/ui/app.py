@@ -75,11 +75,15 @@ def _svg_data_uri(inner: str, size: int = 20, stroke: str = "#1c1c1c") -> str:
     return "data:image/svg+xml;charset=utf-8," + quote(svg, safe="")
 
 
-# Rotate icons with arrows (lucide rotate-cw / rotate-ccw paths).
+# Rotate icons with arrows (lucide rotate-cw / rotate-ccw paths). 16px with a
+# light stroke: the img is a separate document, so no currentColor — a dark
+# stroke on the dark button was the old "invisible/misaligned" look.
 _ROT_CW = _svg_data_uri(
-    '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>')
+    '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
+    size=16, stroke="#d7e1ea")
 _ROT_CCW = _svg_data_uri(
-    '<path d="M3 12a9 9 0 1 0 9-9c-2.52 0-4.93 1-6.74 2.74L3 8"/><path d="M3 3v5h5"/>')
+    '<path d="M3 12a9 9 0 1 0 9-9c-2.52 0-4.93 1-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+    size=16, stroke="#d7e1ea")
 
 
 def _selected_list(selected) -> list:
@@ -404,6 +408,29 @@ def build_app() -> Dash:
         '.dash-dropdown-option[aria-selected="true"] { '
         'background-color: #a5c9e0 !important; }'
         '.dash-dropdown-clear, .dash-dropdown-action-button { color: #445 !important; }'
+        # Stage cards: light borders separate the accordions (2026-12-01d)
+        'details { border: 1px solid #2b3641; border-radius: 10px; background: #151a20;'
+        ' padding: 0 14px 14px; margin-bottom: 12px; }'
+        'summary { list-style: none; }'
+        'summary::-webkit-details-marker { display: none; }'
+        # Rotating chevron, CSS-only: no layout change (2026-12-01d)
+        'summary::before { content: "\\25B8"; display: inline-block; margin-right: 6px;'
+        ' transition: transform 0.15s ease; }'
+        'details[open] > summary::before { transform: rotate(90deg); }'
+        # Toolbar buttons: dark, uniform, visible focus
+        'button { background: #1e2630; color: #dde5ec; border: 1px solid #35424f;'
+        ' border-radius: 6px; padding: 3px 10px; cursor: pointer; }'
+        'button:hover { background: #27313d; border-color: #4a5a6a; }'
+        'button:active { background: #102a3a; }'
+        'button:focus-visible { outline: 2px solid ' + _ACCENT + '; outline-offset: 1px; }'
+        # INFN blue on the native controls (sliders, checkboxes, radios)
+        'input[type=range], input[type=checkbox], input[type=radio] { accent-color: ' + _ACCENT + '; }'
+        # Dash 4.5 dcc.Slider (Radix) fills from the --Dash-Fill-Interactive-Strong
+# CSS var (higher-specificity rules, loaded after this <style>): retheme the
+# var itself at :root instead of fighting specificity
+        ':root { --Dash-Fill-Interactive-Strong: ' + _ACCENT + '; }'
+        'body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;'
+        ' font-size: 14px; }'
         '</style>\n'
         '    <script>\n' + _CANVAS_JS + '\n    </script>\n'
         '</head>\n<body>\n'
@@ -467,9 +494,9 @@ def build_app() -> Dash:
                       style={"maxHeight": "220px", "overflowY": "auto"}),
             # really frees RAM: drops opened cubes (numpy arrays), calibration,
             # transforms, window, credentials from the session (2026-12-01d)
-            html.Button("⌫ svuota memoria", id="clear-mem-btn", n_clicks=0,
-                        title="libera dalla RAM tutti i cubi aperti, calibrazioni, "
-                              "trasformazioni e credenziali della sessione",
+            html.Button("Free memory", id="clear-mem-btn", n_clicks=0,
+                        title="frees opened cubes, calibrations, transforms and "
+                              "credentials from RAM",
                         style={"marginTop": "10px"}),
             ], open=True),
 
@@ -531,10 +558,15 @@ def build_app() -> Dash:
                 html.Button("→", id="nudge-right", n_clicks=0, style=_TOOL_BTN),
                 html.Button("↑", id="nudge-up", n_clicks=0, style=_TOOL_BTN),
                 html.Button("↓", id="nudge-down", n_clicks=0, style=_TOOL_BTN),
-                # rotation with arrow icons (2026-12-01)
-                html.Button(html.Img(src=_ROT_CW, alt=""), id="rot-cw-btn", n_clicks=0,
+                # rotation with arrow icons (2026-12-01); fixed 16px box so the
+                # icons align with the text buttons (2026-12-01d)
+                html.Button(html.Img(src=_ROT_CW, alt="",
+                                     style={"display": "block", "width": "16px", "height": "16px"}),
+                            id="rot-cw-btn", n_clicks=0,
                             title="gira 90° orario", style=_TOOL_BTN),
-                html.Button(html.Img(src=_ROT_CCW, alt=""), id="rot-ccw-btn", n_clicks=0,
+                html.Button(html.Img(src=_ROT_CCW, alt="",
+                                     style={"display": "block", "width": "16px", "height": "16px"}),
+                            id="rot-ccw-btn", n_clicks=0,
                             title="gira 90° antiorario", style=_TOOL_BTN),
                 html.Button("flip x", id="flipx-btn", n_clicks=0, style=_TOOL_BTN),
                 html.Button("flip y", id="flipy-btn", n_clicks=0, style=_TOOL_BTN),
@@ -695,8 +727,8 @@ def build_app() -> Dash:
         if not n:
             return (no_update,) * 26
         logic.clear_session(_session(token))
-        return (_alert("Memoria svuotata: cubi, calibrazioni, trasformazioni e "
-                       "credenziali liberati dalla RAM.", "good"),
+        return (_alert("Memory freed: cubes, calibrations, transforms and "
+                       "credentials removed from RAM.", "good"),
                 None, [], [], True,
                 None, None,
                 [], "—", True,
