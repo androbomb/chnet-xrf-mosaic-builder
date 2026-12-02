@@ -1,0 +1,22 @@
+{
+ "case": "L",
+ "tile_rows": [
+  240,
+  240
+ ],
+ "output_hwd": [
+  360,
+  320,
+  300
+ ],
+ "band_rows": 21,
+ "n_bands": 18,
+ "rebin_calls": 29,
+ "rebin_input_rows": [
+  240,
+  320
+ ],
+ "wall_s": 6.464,
+ "peak_rss_mib": 953.6,
+ "output_sha256": "14eb5ea2ef5488b2676ea78ba647b1b3c51efc722e8e6c735c31b96ec7672b23"
+}

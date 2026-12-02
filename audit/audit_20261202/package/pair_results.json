@@ -1,0 +1,307 @@
+{
+  "dataset": {
+    "A": "Ragazzo-triste_area1_altosx_38-90_calibrated.npz",
+    "B": "Ragazzo-triste_area2_tris_altodx_38-90_calibrated.npz",
+    "shape_A": [
+      140,
+      277,
+      500
+    ],
+    "shape_B": [
+      142,
+      175,
+      500
+    ],
+    "sha256_match_provenance": [
+      true,
+      true
+    ],
+    "energy_calibration_A": [
+      0.07537362637362638,
+      0.5263076923076921
+    ],
+    "energy_calibration_B": [
+      0.0753736,
+      0.526308
+    ],
+    "orientation_A": {
+      "x": 527,
+      "y": 416,
+      "rot90": 2,
+      "flip_x": false,
+      "flip_y": false,
+      "z": 7,
+      "opacity": 1.0,
+      "visible": true
+    },
+    "orientation_B": {
+      "x": 404,
+      "y": 421,
+      "rot90": 2,
+      "flip_x": false,
+      "flip_y": false,
+      "z": 0,
+      "opacity": 1.0,
+      "visible": true
+    },
+    "initial_relative_xy": [
+      -123,
+      5
+    ],
+    "initial_overlap_pixels": 7020
+  },
+  "method": {
+    "search": "exact integer shift; Pearson NCC per feature on candidate-dependent intersection; exhaustive local grid",
+    "train_features": [
+      "total",
+      "10.48keV",
+      "12.51keV"
+    ],
+    "heldout_features": [
+      "3.69keV",
+      "6.41keV"
+    ],
+    "radius_pixels": 32,
+    "minimum_overlap_pixels": 2500,
+    "spectral_check": "mean per-pixel sqrt(count) cosine, max 512 evenly spaced pixels; not a confidence probability"
+  },
+  "baseline": {
+    "area": 7020,
+    "score": 0.4125726795398826,
+    "by_feature": {
+      "total": 0.1391220847947114,
+      "10.48keV": 0.5566609824695907,
+      "12.51keV": 0.5419349713553456
+    }
+  },
+  "candidates_scored": 4152,
+  "best_score_only": {
+    "shift_xy": [
+      -24,
+      -14
+    ],
+    "relative_xy": [
+      -147,
+      -9
+    ],
+    "area": 3724,
+    "score": 0.9244179304416499,
+    "by_feature": {
+      "total": 0.8962361228742656,
+      "10.48keV": 0.9440270591955219,
+      "12.51keV": 0.9329906092551621
+    },
+    "heldout_spatial_score": 0.9745446198627528,
+    "spectral_cosine_sqrt_count": [
+      0.9277899029764632,
+      0.07141339017906209,
+      512
+    ],
+    "overlap_fraction_of_smaller_tile": 0.1499
+  },
+  "distinct_local_candidates": [
+    {
+      "shift_xy": [
+        -24,
+        -14
+      ],
+      "relative_xy": [
+        -147,
+        -9
+      ],
+      "area": 3724,
+      "score": 0.9244179304416499,
+      "by_feature": {
+        "total": 0.8962361228742656,
+        "10.48keV": 0.9440270591955219,
+        "12.51keV": 0.9329906092551621
+      },
+      "heldout_spatial_score": 0.9745446198627528,
+      "spectral_cosine_sqrt_count": [
+        0.9277899029764632,
+        0.07141339017906209,
+        512
+      ],
+      "overlap_fraction_of_smaller_tile": 0.1499
+    },
+    {
+      "shift_xy": [
+        3,
+        -14
+      ],
+      "relative_xy": [
+        -120,
+        -9
+      ],
+      "area": 7315,
+      "score": 0.8879858667122269,
+      "by_feature": {
+        "total": 0.8628633851873077,
+        "10.48keV": 0.9020159979805121,
+        "12.51keV": 0.8990782169688611
+      },
+      "heldout_spatial_score": 0.7744671657204023,
+      "spectral_cosine_sqrt_count": [
+        0.9165303971310356,
+        0.09505648093899949,
+        512
+      ],
+      "overlap_fraction_of_smaller_tile": 0.2944
+    },
+    {
+      "shift_xy": [
+        -6,
+        -14
+      ],
+      "relative_xy": [
+        -129,
+        -9
+      ],
+      "area": 6118,
+      "score": 0.8876018042994026,
+      "by_feature": {
+        "total": 0.8632131382700039,
+        "10.48keV": 0.9008056779554906,
+        "12.51keV": 0.8987865966727135
+      },
+      "heldout_spatial_score": 0.8198548094836072,
+      "spectral_cosine_sqrt_count": [
+        0.9191074234526728,
+        0.09263147647210739,
+        512
+      ],
+      "overlap_fraction_of_smaller_tile": 0.2462
+    },
+    {
+      "shift_xy": [
+        9,
+        -14
+      ],
+      "relative_xy": [
+        -114,
+        -9
+      ],
+      "area": 8113,
+      "score": 0.8858508767767681,
+      "by_feature": {
+        "total": 0.8544539843856732,
+        "10.48keV": 0.9011106745467277,
+        "12.51keV": 0.9019879713979038
+      },
+      "heldout_spatial_score": 0.7404852241916564,
+      "spectral_cosine_sqrt_count": [
+        0.9139707396717123,
+        0.10190323154539004,
+        512
+      ],
+      "overlap_fraction_of_smaller_tile": 0.3265
+    },
+    {
+      "shift_xy": [
+        -12,
+        -14
+      ],
+      "relative_xy": [
+        -135,
+        -9
+      ],
+      "area": 5320,
+      "score": 0.8821881290951055,
+      "by_feature": {
+        "total": 0.860907066403435,
+        "10.48keV": 0.8935387084726203,
+        "12.51keV": 0.8921186124092612
+      },
+      "heldout_spatial_score": 0.8441783429965042,
+      "spectral_cosine_sqrt_count": [
+        0.9165685236887382,
+        0.100195891866704,
+        512
+      ],
+      "overlap_fraction_of_smaller_tile": 0.2141
+    },
+    {
+      "shift_xy": [
+        15,
+        -14
+      ],
+      "relative_xy": [
+        -108,
+        -9
+      ],
+      "area": 8911,
+      "score": 0.8812069390909403,
+      "by_feature": {
+        "total": 0.8441767976389805,
+        "10.48keV": 0.8995075051248056,
+        "12.51keV": 0.8999365145090349
+      },
+      "heldout_spatial_score": 0.7006948854145745,
+      "spectral_cosine_sqrt_count": [
+        0.917872757213003,
+        0.08821992694106946,
+        512
+      ],
+      "overlap_fraction_of_smaller_tile": 0.3586
+    },
+    {
+      "shift_xy": [
+        -30,
+        -14
+      ],
+      "relative_xy": [
+        -153,
+        -9
+      ],
+      "area": 2926,
+      "score": 0.8791496693597546,
+      "by_feature": {
+        "total": 0.8664401153265074,
+        "10.48keV": 0.8865774524473254,
+        "12.51keV": 0.8844314403054307
+      },
+      "heldout_spatial_score": 0.8854635950175022,
+      "spectral_cosine_sqrt_count": [
+        0.9186007283843821,
+        0.087211252493975,
+        512
+      ],
+      "overlap_fraction_of_smaller_tile": 0.1177
+    },
+    {
+      "shift_xy": [
+        24,
+        -14
+      ],
+      "relative_xy": [
+        -99,
+        -9
+      ],
+      "area": 10108,
+      "score": 0.8789137944966003,
+      "by_feature": {
+        "total": 0.8367107703540154,
+        "10.48keV": 0.8988513993883598,
+        "12.51keV": 0.901179213747426
+      },
+      "heldout_spatial_score": 0.6880900328480619,
+      "spectral_cosine_sqrt_count": [
+        0.9140492043898547,
+        0.10349927845751335,
+        512
+      ],
+      "overlap_fraction_of_smaller_tile": 0.4068
+    }
+  ],
+  "timing_seconds": {
+    "read_metadata_and_npz_and_hash": 0.27982308799983,
+    "construct_features": 0.03060728199989171,
+    "matching_only": 0.5663344100003087,
+    "validation_top_candidates": 0.06226068600017243
+  },
+  "environment": {
+    "numpy": "2.3.5",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41"
+  },
+  "warning": "NO ground-truth alignment supplied. A higher NCC score does not establish a correct geometric registration."
+}

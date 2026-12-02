@@ -16,3 +16,5 @@ dist/
 
 # tooling
 .pytest_cache/
+# original downloaded archive; package/ is its extracted copy
+audit/audit_20261202/evidence.zip
