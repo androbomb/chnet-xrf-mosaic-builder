@@ -1,5 +1,12 @@
 """Pure NumPy reference algorithms (no Dash imports)."""
 from .mosaic import Tile, MosaicGeometry, MosaicResult, merge_tiles, mosaic_geometry
+from .registration import (
+    PairMatch,
+    TileFeatures,
+    choose_feature_windows,
+    match_pair,
+    tile_features,
+)
 from .calibration import (
     CalibrationFit,
     energy_bin_edges,
@@ -17,6 +24,11 @@ __all__ = [
     "MosaicResult",
     "merge_tiles",
     "mosaic_geometry",
+    "PairMatch",
+    "TileFeatures",
+    "choose_feature_windows",
+    "match_pair",
+    "tile_features",
     "energy_bin_edges",
     "conservative_rebin",
     "CalibrationFit",
