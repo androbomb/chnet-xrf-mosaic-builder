@@ -457,6 +457,18 @@ def generate_mosaic(sess, fmt: str, out_path: str) -> dict:
         written = write_dataset(ds, out, fmt=fmt, overwrite=False)
     except Exception as exc:
         return _err(f"Write: {type(exc).__name__}: {exc}")
+    # Sidecar metadata next to the file, from the SAME dict embedded in the
+    # OME: it can never describe a different session state than the file
+    # (2026-12-01g: a stale 'Metadati only' sidecar did not match the file).
+    # Overwrites an older sidecar on purpose — the file is the anchor.
+    base = str(out)[:-len(_FMT_EXT[fmt])]
+    try:
+        Path(base + ".metadata.json").write_text(
+            json.dumps(metadata, indent=2), encoding="utf-8")
+        Path(base + ".metadata.xml").write_text(_to_xml(metadata), encoding="utf-8")
+    except Exception as exc:
+        return _err(f"Write sidecar: {type(exc).__name__}: {exc} "
+                    f"(mosaic file already written: {out})")
     # read-back verification (T22 core): reload and compare
     try:
         back = load_cube(written)

@@ -169,3 +169,39 @@ def test_export_metadata_json_and_xml(tmp_path):
     # refuses to overwrite existing metadata files
     err = logic.export_metadata(s, str(tmp_path / "meta"))
     assert err["status"] == "error" and "exists" in err["error"]
+
+
+def test_generate_sidecar_replaces_stale_metadata(tmp_path):
+    """2026-12-01g regression: the sidecar next to a generated file must be
+    rewritten from the SAME state used to build the mosaic, so it can never
+    describe an older transform (the user's stale .metadata.xml problem)."""
+    import json
+    from pathlib import Path
+
+    s = setup_session(tmp_path)
+    base = str(tmp_path / "out")
+
+    # State A: place tile 1 at (10, 5), export a metadata-only sidecar.
+    assert logic.set_transform(s, 1, {"x": 10, "y": 5})["status"] == "ok"
+    out_a = logic.export_metadata(s, base)
+    assert out_a["status"] == "ok", out_a
+    side_json, side_xml = out_a["paths"]
+    meta_a = json.loads(Path(side_json).read_text())
+    assert meta_a["provenance"]["inputs"][1]["transform"]["x"] == 10
+
+    # State B: move tile 1 again (canvas edited after the metadata export),
+    # then generate the mosaic. The sidecar must now reflect state B.
+    assert logic.set_transform(s, 1, {"x": 22, "y": 7})["status"] == "ok"
+    gen = logic.generate_mosaic(s, "npz", base + ".npz")
+    assert gen["status"] == "ok", gen
+    assert (tmp_path / "out.npz").exists()
+
+    meta_b = json.loads(Path(side_json).read_text())
+    tb = meta_b["provenance"]["inputs"][1]["transform"]
+    assert tb["x"] == 22 and tb["y"] == 7, "sidecar not refreshed by generate"
+    # The XML sidecar is refreshed from the same state too.
+    import xml.etree.ElementTree as ET
+    root = ET.parse(side_xml).getroot()
+    items = root.find("provenance").find("inputs").findall("item")
+    assert items[1].find("transform/x").text == "22"
+    assert items[1].find("transform/y").text == "7"
