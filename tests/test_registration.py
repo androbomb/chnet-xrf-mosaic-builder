@@ -14,8 +14,10 @@ import pytest
 
 from xrf_mosaic.processing.mosaic import Tile, _oriented
 from xrf_mosaic.processing.registration import (
+    Constraint,
     choose_feature_windows,
     match_pair,
+    solve_positions,
     tile_features,
 )
 
@@ -292,3 +294,84 @@ def test_real_pair_reproduces_benchmark():
     assert r.axes["x"]["identifiable"] is False
     assert r.axes["x"]["ridge_width"] >= 40
     assert r.axes["y"]["identifiable"] is True
+
+
+# ---------------------------------------------------------------------------
+# M2: graph solve (robust weighted positions from pair constraints)
+# ---------------------------------------------------------------------------
+
+# A consistent 4-tile graph (anchor 0): p1-p0=(100,0), p2-p1=(100,-15),
+# p3-p2=(-80,125), p3-p0=(120,110). Targets: p1=(100,0) p2=(200,-15) p3=(120,110).
+def _cycle_constraints():
+    return [Constraint(0, 1, 100, 0, 0.95), Constraint(1, 2, 100, -15, 0.90),
+            Constraint(2, 3, -80, 125, 0.92), Constraint(0, 3, 120, 110, 0.97)]
+
+_CYCLE_START = {0: (0, 0), 1: (103, 8), 2: (196, -9), 3: (117, 118)}
+_CYCLE_TARGET = {0: (0, 0), 1: (100, 0), 2: (200, -15), 3: (120, 110)}
+
+
+def test_graph_exact_recovery_consistent_cycle():
+    p = solve_positions(dict(_CYCLE_START), _cycle_constraints(),
+                        anchor=0, radius=32)
+    assert p.proposed_positions == _CYCLE_TARGET       # integer, exact
+    assert p.anchor == 0 and p.scope == "all"
+    assert all(isinstance(v, int) for pt in p.proposed_positions.values() for v in pt)
+    assert not p.rejected_edges and len(p.accepted_edges) == 4
+    assert p.diagnostics["disconnected_nodes"] == []
+
+
+def test_graph_rejects_outlier_edge():
+    cons = _cycle_constraints() + [Constraint(0, 1, 140, 0, 0.50)]
+    p = solve_positions(dict(_CYCLE_START), cons, anchor=0, radius=32)
+    assert p.proposed_positions == _CYCLE_TARGET       # outlier must not warp the solve
+    assert len(p.rejected_edges) == 1
+    rej = p.rejected_edges[0]
+    assert {rej["i"], rej["j"]} == {0, 1}
+    assert rej["residual_px"] > 6.0
+
+
+def test_graph_disconnected_component_untouched():
+    start = {0: (0, 0), 1: (54, -3), 2: (500, 500)}
+    p = solve_positions(start, [Constraint(0, 1, 50, 0, 0.9)], anchor=0, radius=32)
+    assert p.proposed_positions[1] == (50, 0)
+    assert p.proposed_positions[2] == (500, 500)      # no anchor -> untouched
+    assert p.diagnostics["disconnected_nodes"] == [2]
+    assert p.per_tile_quality[2]["moved"] is False
+
+
+def test_graph_selected_mode_only_selected_moves():
+    start = {0: (0, 0), 1: (103, 8), 2: (196, -9)}
+    p = solve_positions(start, [Constraint(0, 1, 100, 0, 0.95)],
+                        anchor=0, radius=32, scope="selected", selected=1)
+    assert p.proposed_positions[1] == (100, 0)        # pulled to target
+    for i in (0, 2):
+        assert p.proposed_positions[i] == start[i]    # frozen
+    assert p.diagnostics["free_nodes"] == (1,)
+
+
+def test_graph_radius_bound_verified_after_solve():
+    start = {0: (0, 0), 1: (0, 0)}
+    p = solve_positions(start, [Constraint(0, 1, 50, 0, 1.0)], anchor=0, radius=32)
+    assert p.proposed_positions[1] == (0, 0)          # 50px > 32px: rejected, no move
+    q = p.per_tile_quality[1]
+    assert q["in_range"] is False and q["moved"] is False
+    assert "radius" in q["reason"]
+
+
+def test_graph_unidentifiable_axis_not_moved():
+    start = {0: (0, 0), 1: (60, 10)}
+    cons = [Constraint(0, 1, 50, 20, 1.0, identifiable_x=False)]
+    p = solve_positions(start, cons, anchor=0, radius=32)
+    assert p.proposed_positions[1] == (60, 20)        # y moved, x untouched
+    assert p.per_tile_quality[1]["dx"] == 0
+    assert p.accepted_edges and p.accepted_edges[0]["residual_px"] < 1.0
+
+
+def test_graph_pure_no_mutation():
+    start = {0: (0, 0), 1: (103, 8)}
+    snapshot = dict(start)
+    cons = [Constraint(0, 1, 100, 0, 0.95)]
+    p = solve_positions(start, cons, anchor=0, radius=32)
+    assert start == snapshot                          # input never mutated
+    assert p.proposed_positions is not start          # proposal is a fresh container
+    assert p.initial_positions == snapshot

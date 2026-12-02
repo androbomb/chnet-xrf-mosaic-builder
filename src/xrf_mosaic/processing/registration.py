@@ -295,4 +295,189 @@ def _axis(profile: np.ndarray | None, ridge_tol: float, identifiable_ridge: int)
     peak_val = float(profile[peak])
     width = int(np.count_nonzero(np.isfinite(profile) & (profile >= peak_val - ridge_tol)))
     return {"identifiable": width <= identifiable_ridge,
-            "ridge_width": width, "peak_shift": int(peak - (profile.size - 1) // 2)}
+            "ridge_width": width, "peak_shift": int(peak - (profile.size - 1)) // 2}
+
+
+# ---------------------------------------------------------------------------
+# M2: graph solve — pair constraints -> robust weighted positions
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Constraint:
+    """Target relative placement of tile ``j`` w.r.t. tile ``i``: after
+    alignment ``p_j = p_i + (dx, dy)``. From M1: (dx, dy) = base_xy +
+    best shift_xy, where base is j's start position relative to i.
+    ``identifiable_*``: axes M1 could not locate carry no constraint on
+    that axis (the solver must not move unidentifiable axes)."""
+    i: int
+    j: int
+    dx: float
+    dy: float
+    weight: float = 1.0
+    identifiable_x: bool = True
+    identifiable_y: bool = True
+
+
+@dataclass(frozen=True)
+class RegistrationProposal:
+    """Pure output of :func:`solve_positions` — applying it is a separate,
+    user-confirmed step (never mutates the session)."""
+    initial_positions: dict[int, tuple[int, int]]
+    proposed_positions: dict[int, tuple[int, int]]
+    anchor: int
+    scope: str                        # 'all' | 'selected'
+    accepted_edges: tuple[dict, ...]  # {"i","j","residual_px","reason"}
+    rejected_edges: tuple[dict, ...]
+    per_tile_quality: dict[int, dict]
+    diagnostics: dict
+
+
+def _solve_axis(free: list[int], s: np.ndarray, edges, w_prior: float,
+                reject_px: float) -> tuple[np.ndarray, np.ndarray]:
+    """One axis. ``edges``: (weight, a_local|None, b_local|None, t) rows
+    ``p_b - p_a = t`` with fixed nodes folded into ``t``. Two-pass Huber
+    IRLS, then a final solve without edges whose residual exceeds the gate.
+    Returns (positions of ``free``, per-edge residual)."""
+    n = len(free)
+    s0 = np.asarray(s, dtype=float)
+    rows, rhs = [], []
+    for _, a_l, b_l, t in edges:
+        if a_l is None and b_l is None:
+            continue
+        row = np.zeros(n)
+        if a_l is not None:
+            row[a_l] = -1.0
+        if b_l is not None:
+            row[b_l] = 1.0
+        rows.append(row)
+        rhs.append(t)
+    if not rows:
+        return s0.copy(), np.array([])
+    A = np.asarray(rows)
+    b = np.asarray(rhs, dtype=float)
+    w = np.array([e[0] for e in edges], dtype=float)
+
+    def solve(weights):
+        # P = w_prior * I keeps K positive definite even with rejected edges.
+        K = A.T @ (A * weights[:, None]) + w_prior * np.eye(n)
+        return np.linalg.solve(K, A.T @ (weights * b) + w_prior * s0)
+
+    v = solve(w)
+    r = A @ v - b
+    w = w * np.minimum(1.0, 4.0 / np.maximum(np.abs(r), 1e-9))  # Huber, c=4 px
+    v = solve(w)
+    r = A @ v - b
+    keep = np.abs(r) <= reject_px
+    if not keep.all():
+        v = solve(np.where(keep, w, 0.0))
+        r = A @ v - b
+    return v, r
+
+
+def solve_positions(positions: dict[int, tuple], constraints, *, anchor: int,
+                    radius: int, scope: str = "all", selected: int | None = None,
+                    prior_weight: float = 0.01,
+                    reject_residual_px: float = 6.0) -> RegistrationProposal:
+    """Robust weighted solve of tile positions from pair constraints.
+
+    Anchor is fixed; scope='all' moves the anchor's connected component
+    (disconnected nodes are left untouched), scope='selected' moves only
+    ``selected``. Each free tile is pulled weakly toward its manual start
+    (``prior_weight`` — small enough that consistent graphs still round to
+    the exact integer targets); inconsistent edges are downweighted and
+    then rejected, and positions are rounded to integer pixels. The
+    per-tile bound ``radius`` is verified AFTER rounding; a tile that
+    would leave the bound is not moved at all (no out-of-range
+    corrections).
+    """
+    if scope not in ("all", "selected"):
+        raise ValueError("scope must be 'all' or 'selected'")
+    if not positions or anchor not in positions:
+        raise ValueError("anchor must be a tile in positions")
+    if prior_weight <= 0:
+        raise ValueError("prior_weight must be > 0")
+    for e in constraints:
+        if e.i == e.j or e.i not in positions or e.j not in positions or e.weight <= 0:
+            raise ValueError(f"invalid constraint: {e!r}")
+    ids = sorted(positions)
+    start = {i: np.asarray(positions[i], dtype=float) for i in ids}
+
+    adj = {i: set() for i in ids}
+    for e in constraints:
+        adj[e.i].add(e.j)
+        adj[e.j].add(e.i)
+    seen, stack = {anchor}, [anchor]
+    while stack:
+        for nb in adj[stack.pop()]:
+            if nb not in seen:
+                seen.add(nb)
+                stack.append(nb)
+    disconnected = sorted(set(ids) - seen)
+
+    if scope == "selected":
+        if selected is None or selected not in positions:
+            raise ValueError("selected must be a tile when scope='selected'")
+        free = [] if selected == anchor else [selected]
+    else:
+        free = sorted(seen - {anchor})
+    free_idx = {i: k for k, i in enumerate(free)}
+
+    per_edge = []  # (constraint, (a_local, b_local, t_x, t_y) per free axis)
+    for e in constraints:
+        t = (e.dx, e.dy)
+        a_l, b_l = free_idx.get(e.i), free_idx.get(e.j)
+        if a_l is None and b_l is None:
+            continue  # both endpoints fixed: nothing to solve
+        tx = t[0] + (start[e.i][0] if a_l is None else 0.0)
+        if b_l is None:
+            tx = start[e.j][0] - t[0]
+        ty = t[1] + (start[e.i][1] if a_l is None else 0.0)
+        if b_l is None:
+            ty = start[e.j][1] - t[1]
+        per_edge.append((e, a_l, b_l, tx, ty))
+
+    sols = []
+    for ax in range(2):
+        edges = [(e.weight, a_l, b_l, (tx, ty)[ax])
+                 for e, a_l, b_l, tx, ty in per_edge
+                 if (e.identifiable_x, e.identifiable_y)[ax]]
+        v, _ = _solve_axis(free, np.array([start[i][ax] for i in free]),
+                           edges, prior_weight, reject_residual_px)
+        sols.append(v)
+
+    # Final per-edge residual on the solved (rounded-later) positions.
+    solved = {i: start[i].copy() for i in ids}
+    for k, i in enumerate(free):
+        solved[i][0], solved[i][1] = sols[0][k], sols[1][k]
+    accepted, rejected = [], []
+    for e in constraints:
+        rx = abs(solved[e.j][0] - solved[e.i][0] - e.dx) if e.identifiable_x else 0.0
+        ry = abs(solved[e.j][1] - solved[e.i][1] - e.dy) if e.identifiable_y else 0.0
+        resid = round(max(rx, ry), 3)
+        if not (e.identifiable_x or e.identifiable_y):
+            rejected.append({"i": e.i, "j": e.j, "residual_px": None,
+                             "reason": "no identifiable axis"})
+        elif resid > reject_residual_px:
+            rejected.append({"i": e.i, "j": e.j, "residual_px": resid,
+                             "reason": f"residual {resid}px > {reject_residual_px}px"})
+        else:
+            accepted.append({"i": e.i, "j": e.j, "residual_px": resid, "reason": None})
+
+    proposed, quality = {}, {}
+    for i in ids:
+        p0 = start[i]
+        pr = np.rint(solved[i]).astype(int)
+        in_range = bool((np.abs(pr - p0) <= radius).all())
+        if not in_range:
+            pr = p0.astype(int)  # no out-of-range corrections: stay put
+        proposed[i] = (int(pr[0]), int(pr[1]))
+        quality[i] = {"dx": int(pr[0] - p0[0]), "dy": int(pr[1] - p0[1]),
+                      "moved": bool((pr != p0.astype(int)).any()) and in_range,
+                      "in_range": in_range,
+                      "reason": None if in_range else "correction beyond radius"}
+    return RegistrationProposal(
+        initial_positions={i: (int(start[i][0]), int(start[i][1])) for i in ids},
+        proposed_positions=proposed, anchor=anchor, scope=scope,
+        accepted_edges=tuple(accepted), rejected_edges=tuple(rejected),
+        per_tile_quality=quality,
+        diagnostics={"disconnected_nodes": disconnected, "free_nodes": tuple(free)})
