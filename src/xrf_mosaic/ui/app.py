@@ -659,6 +659,29 @@ def build_app() -> Dash:
                  "releases snap to integer pixels. Initial positions are a visual cascade, "
                  "not registration — place tiles exactly.",
                  style={"color": "#888", "fontSize": "0.85em"}),
+        # preview window controls sit right under the placement hint so the
+        # line/keV picker stays visually close to the canvas it previews.
+        html.Div([
+            html.Label("preview window: "),
+            # searchable line picker (built-in menu search, 2026-12-01c):
+            # type an element (e.g. "Pb") inside the dropdown to filter,
+            # pick a line -> its keV fills the free keV field below; the keV
+            # field stays hand-editable (e.g. 11.52333). The separate "search
+            # element" text field was redundant and removed.
+            dcc.Dropdown(id="line-dl", options=_LINE_OPTIONS, searchable=True,
+                         placeholder="total counts (no window)",
+                         style={"display": "inline-block", "width": "260px",
+                                 "marginLeft": "8px"}),
+            html.Label("  keV: "),
+            dcc.Input(id="win-center", type="text",
+                      placeholder="keV (libero, es. 11.52333)",
+                      style={"width": "8rem", "display": "inline-block",
+                             "color": _INPUT_TEXT}),
+            dcc.Input(id="win-width", type="number", value=0.02, step=0.005, min=0.001,
+                      style={"width": "6rem", "display": "inline-block", "marginLeft": "8px"}),
+            html.Span(" keV window (± half-width around the center)",
+                      style={"color": "#888", "fontSize": "0.85em"}),
+        ], style={"marginTop": "10px", "alignItems": "center"}),
 
         # ---------------- stage 4: registration (phase2 M3) ------------------
         # Optimise placing: M1 pair matching + M2 graph solve -> a PURE
@@ -738,28 +761,6 @@ def build_app() -> Dash:
                       style={"width": "100%", "maxWidth": "980px"}),
             html.Div(id="ovl-status", style={"margin": "8px 0"}),
         ], style={"border": "1px solid #444", "padding": "8px", "margin": "10px 0"}),
-
-        html.Div([
-            html.Label("preview window: "),
-            # searchable line picker (built-in menu search, 2026-12-01c):
-            # type an element (e.g. "Pb") inside the dropdown to filter,
-            # pick a line -> its keV fills the free keV field below; the keV
-            # field stays hand-editable (e.g. 11.52333). The separate "search
-            # element" text field was redundant and removed.
-            dcc.Dropdown(id="line-dl", options=_LINE_OPTIONS, searchable=True,
-                         placeholder="total counts (no window)",
-                         style={"display": "inline-block", "width": "260px",
-                                 "marginLeft": "8px"}),
-            html.Label("  keV: "),
-            dcc.Input(id="win-center", type="text",
-                      placeholder="keV (libero, es. 11.52333)",
-                      style={"width": "8rem", "display": "inline-block",
-                             "color": _INPUT_TEXT}),
-            dcc.Input(id="win-width", type="number", value=0.02, step=0.005, min=0.001,
-                      style={"width": "6rem", "display": "inline-block", "marginLeft": "8px"}),
-            html.Span(" keV window (± half-width around the center)",
-                      style={"color": "#888", "fontSize": "0.85em"}),
-        ], style={"marginTop": "10px", "alignItems": "center"}),
             ], open=True),
 
         # ---------------- stage 5: export ----------------
