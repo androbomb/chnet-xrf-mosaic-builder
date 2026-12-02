@@ -21,7 +21,7 @@ import numpy as np
 from .. import __version__
 from ..data import MAX_CUBE_BYTES, discover_local, load_cube, to_tile
 from ..data.webdav import fetch_file, list_directory
-from ..processing import merge_tiles
+from ..processing import merge_tiles, mosaic_geometry
 from ..processing.calibration import (fit_calibration, fit_energy_grid,
                                       parse_decimal)
 
@@ -306,25 +306,43 @@ _TRANSFORM_KEYS = {"x": int, "y": int, "rot90": int, "z": int,
 
 
 def set_transform(sess, i: int, patch: dict) -> dict:
-    """Apply a partial transform (drag release, nudge, rotate, flip, ...)."""
+    """Apply a partial transform (drag release, nudge, rotate, flip, ...).
+
+    Phase-I MEDIUM-03: all fields are validated into a candidate dict
+    BEFORE commit, so an invalid field can never leave the state partially
+    mutated. Integers must arrive integral (no int(2.7) truncation), flags
+    must be true booleans (bool('false') is True), values must be finite.
+    """
     if not sess.align_ready or i not in sess.transforms:
         return _err("Alignment is not active (stage 3 -> Align maps first).")
     cur = sess.transforms[i]
+    candidate = dict(cur)
     for key, cast in _TRANSFORM_KEYS.items():
         if key not in patch or patch[key] is None:
             continue
-        try:
-            value = cast(patch[key])
-        except (TypeError, ValueError):
-            return _err(f"Transform field {key!r} has a bad value: {patch[key]!r}")
-        if key in ("x", "y") and isinstance(value, float) and not value.is_integer():
-            return _err(f"Offset {key} must be an integer pixel (snap).")
+        raw = patch[key]
+        if cast is bool:
+            # true booleans only: bool('false') is True, bool(0) is False
+            if not isinstance(raw, bool):
+                return _err(f"Transform field {key!r} must be a boolean, got {raw!r}")
+            candidate[key] = raw
+            continue
+        if isinstance(raw, bool) or not isinstance(raw, (int, float)) \
+                or not np.isfinite(raw):
+            return _err(f"Transform field {key!r} has a bad value: {raw!r}")
+        if not float(raw).is_integer():
+            return _err(f"Transform field {key!r} must be an integer pixel, "
+                        f"got {raw!r}" if key in ("x", "y")
+                        else f"Transform field {key!r} must be an integer, "
+                             f"got {raw!r}")
+        value = cast(raw)
         if key == "rot90":
             value %= 4
         if key == "opacity" and not (0.0 <= value <= 1.0):
             return _err("Opacity must be in [0, 1].")
-        cur[key] = value
-    return _ok(transform=dict(cur))
+        candidate[key] = value
+    sess.transforms[i] = candidate  # single atomic commit
+    return _ok(transform=dict(candidate))
 
 
 def set_window(sess, line_name: str | None, e_kev: float | None, width_kev: float | None) -> dict:
@@ -349,12 +367,15 @@ def _sha256(path: Path) -> str | None:
         return None
 
 
-def _build_metadata(sess, tiles, result, energy, m_f, q_f) -> dict:
+def _build_metadata(sess, tiles, geom, energy, m_f, q_f,
+                    n_events: int | None = None) -> dict:
     """Mosaic provenance metadata (data_contract "Mosaic output").
 
     Per-input file, hash and applied transform (incl. display-only
     z/opacity/visible) — enough to recreate the mosaic from the metadata
-    alone (request 2026-12-01).
+    alone (request 2026-12-01). ``n_events`` is None for metadata-only
+    exports: the mosaic was never computed, so we do not claim a total
+    (Phase-I HIGH-02).
     """
     provenance = {
         "tool": f"chnet-xrf-mosaic-builder {__version__}",
@@ -365,10 +386,11 @@ def _build_metadata(sess, tiles, result, energy, m_f, q_f) -> dict:
                       "mask_assumption": {sess.cube_names[i]: "fully acquired (no mask in file)"
                                           for i, c in enumerate(sess.cubes) if c.mask is None},
                       "recreate": ("open each input file, apply its transform "
-                                   "(x, y in target pixels, rot90 = clockwise 90deg, "
-                                   "flip_x/flip_y = pre-rotate flips), then merge with "
+                                   "(x, y in target pixels, rot90 = counter-clockwise "
+                                   "90deg steps via np.rot90, flip_x/flip_y = "
+                                   "post-rotate flips), then merge with "
                                    "grid_harmonization + overlap_policy")},
-        "origin_xy": list(result.origin_xy),
+        "origin_xy": list(geom.origin_xy),
         "coordinate_system": "transformed aligned tile pixels",
         "inputs": [],
     }
@@ -388,16 +410,17 @@ def _build_metadata(sess, tiles, result, energy, m_f, q_f) -> dict:
                           "z": sess.transforms[i].get("z", 0),
                           "opacity": sess.transforms[i].get("opacity", 1.0),
                           "visible": sess.transforms[i].get("visible", True)},
-            "source_energy_edges": [float(result.energy_edges[0]), float(result.energy_edges[-1])],
+            "source_energy_edges": [float(geom.source_edges[i][0]),
+                          float(geom.source_edges[i][-1])],
         })
-    H, W, D = result.counts.shape
+    H, W, D = geom.height, geom.width, geom.depth
     metadata = {
         # xrfraw.io._attrs requires these top-level keys on every written file
         "format": "data-only",
         "source_file": "chnet-xrf-mosaic-builder",
         "n_channels": int(D),
-        "dtype": str(result.counts.dtype),
-        "n_events": int(result.counts.sum()),
+        "dtype": "uint32",  # mosaic output is always uint32 counts
+        "n_events": n_events,
         "software": f"chnet-xrf-mosaic-builder {__version__}",
         "created_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "calibration": {"m": m_f, "q": q_f, "convention": "bin-mean",
@@ -446,7 +469,8 @@ def generate_mosaic(sess, fmt: str, out_path: str) -> dict:
     x_axis = np.arange(W, dtype=np.float64)
     y_axis = np.arange(H, dtype=np.float64)
     mask = result.mask
-    metadata = _build_metadata(sess, tiles, result, energy, m_f, q_f)
+    metadata = _build_metadata(sess, tiles, result.geometry, energy, m_f, q_f,
+                               n_events=int(result.counts.sum()))
     try:
         from xrfraw import Dataset, write_dataset
         ds = Dataset(img=result.counts, channel=np.arange(D, dtype=np.int64),
@@ -497,11 +521,15 @@ def generate_mosaic(sess, fmt: str, out_path: str) -> dict:
                   origin_xy=list(result.origin_xy),
                   file_bytes=written.stat().st_size,
                   verification=verification,
-                  note="FITS output is float32 (precision loss vs float64 mosaic)"
-                       if fmt == "fits" else None)
+                  # FITS stores the uint32 mosaic natively (BZERO offset);
+                  # read-back verification below is the authority (2026-12-02).
+                  note=None)
     if status == "warning":
+        failed = [k for k in ("counts_exact", "energy_ok", "mask_ok",
+                              "total_counts_ok") if not verification[k]]
         payload["status"] = "warning"
-        payload["error"] = "Mosaic written, but read-back verification FAILED: " + str(verify_err)
+        payload["error"] = ("Mosaic written, but read-back verification "
+                            f"FAILED: {verify_err or ', '.join(failed)}")
     return payload
 
 
@@ -557,16 +585,18 @@ def export_metadata(sess, stem: str) -> dict:
                                  flip_x=sess.transforms[i]["flip_x"],
                                  flip_y=sess.transforms[i]["flip_y"])
              for i, t in enumerate(sess.tiles)]
+    # Geometry only (Phase-I HIGH-02): a metadata-only export must not run
+    # the full merge; n_events stays null — the mosaic is not computed.
     try:
-        result = merge_tiles(tiles)
+        geom = mosaic_geometry(tiles)
     except Exception as exc:
-        return _err(f"Merge: {type(exc).__name__}: {exc}")
-    H, W, D = result.counts.shape
-    energy = result.energy
+        return _err(f"Geometry: {type(exc).__name__}: {exc}")
+    H, W, D = geom.height, geom.width, geom.depth
+    energy = (geom.energy_edges[:-1] + geom.energy_edges[1:]) / 2
     m_f = float(energy[1] - energy[0]) if D > 1 else \
-        float(result.energy_edges[1] - result.energy_edges[0])
+        float(geom.energy_edges[1] - geom.energy_edges[0])
     q_f = float(energy[0])
-    metadata = _build_metadata(sess, tiles, result, energy, m_f, q_f)
+    metadata = _build_metadata(sess, tiles, geom, energy, m_f, q_f)
     stem = (stem or "").strip() or "mosaic"
     base = Path(stem).expanduser()
     base.parent.mkdir(parents=True, exist_ok=True)

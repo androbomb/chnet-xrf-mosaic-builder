@@ -710,3 +710,48 @@ def test_reload_rearms_nothing_without_session():
               == "_export_meta")
     cb2 = _raw_callback(app, k2)
     assert cb2("no-such-token", None, "out", "/tmp") == (no_update,) * 4
+
+
+def test_multi_output_error_returns_are_flat():
+    """Browser E2E 2026-12-02: every early-error return must be flat.
+
+    The five multi-output callbacks used to return a 2-element tuple
+    `(alert, (no_update,) * k)` on error while declaring 4-6 outputs.
+    Dash rejects that with SchemaLengthValidationError -> HTTP 500 instead
+    of showing the alert. Each error path must return exactly one value per
+    declared output: the alert first, no_update everywhere else.
+    """
+    from dash import no_update
+    import dash.html as html
+
+    app = build_app()
+
+    def by_name(name):
+        k = next(k for k, v in app.callback_map.items()
+                 if getattr(v["callback"], "__wrapped__", v["callback"]).__name__
+                 == name)
+        return _raw_callback(app, k), len(app.callback_map[k]["output"])
+
+    # (callback, args that force the error path with a fresh session)
+    cases = [
+        (by_name("_fetch"), ("probe-tok", 1, "no/such/dir", None, None, None, False)),
+        (by_name("_open"), ("probe-tok", 1, [], None, True, None, None)),
+        (by_name("_align"), ("probe-tok", 1)),
+        (by_name("_export_meta"), ("probe-tok", 1, "m", "")),
+        (by_name("_generate"), ("probe-tok", 1, "npz", "x", "")),
+    ]
+    for (cb, n_out), args in cases:
+        res = cb(*args)
+        assert len(res) == n_out, (getattr(cb, "__name__", cb), res)
+        for v in res:
+            assert not isinstance(v, (list, tuple)), (
+                "nested structure leaks into Dash output", getattr(cb, "__name__", cb)
+            )
+        alert, rest = res[0], res[1:]
+        assert isinstance(alert, html.Div), (getattr(cb, "__name__", cb), type(alert))
+        assert isinstance(alert.children, str) and alert.children.strip(), "alert text empty"
+        # Everything else is untouched (no_update) — except open-btn.disabled,
+        # which the _fetch error path deliberately re-arms (True).
+        assert all(v is no_update or isinstance(v, bool) for v in rest), (
+            getattr(cb, "__name__", cb), rest
+        )

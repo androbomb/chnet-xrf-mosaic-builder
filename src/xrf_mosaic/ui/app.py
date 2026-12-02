@@ -757,7 +757,7 @@ def build_app() -> Dash:
         out = logic.fetch_listing(_session(token), local_dir, webdav_url,
                                   webdav_user, webdav_pass, allow_http=bool(allow_http))
         if out["status"] == "error":
-            return _alert(out["error"], "bad"), (no_update,) * 3, True
+            return (_alert(out["error"], "bad"),) + (no_update,) * 3 + (True,)
         names = [e["name"] for e in out["entries"]]
         return _alert(f"Listed {len(names)} supported file(s) — metadata only, nothing downloaded.",
                       "good"), \
@@ -807,7 +807,7 @@ def build_app() -> Dash:
         s = _session(token)
         out = logic.open_selected(s, selected or [])
         if out["status"] == "error":
-            return _alert(out["error"], "bad"), (no_update,) * 4
+            return (_alert(out["error"], "bad"),) + (no_update,) * 4
         vmin = _num(map_min); vmax = _num(map_max)
         if vmin is not None and vmax is not None and vmin > vmax:
             vmin, vmax = vmax, vmin
@@ -980,7 +980,7 @@ def build_app() -> Dash:
         s = _session(token)
         out = logic.begin_alignment(s)
         if out["status"] == "error":
-            return _alert(out["error"], "bad"), (no_update,) * 5
+            return (_alert(out["error"], "bad"),) + (no_update,) * 5
         transforms = {str(i): dict(t) for i, t in s.transforms.items()}
         opts = [{"label": f"tile {i} · {t['name']}", "value": i} for i, t in enumerate(out["tiles"])]
         return _alert(f"Alignment ready — {len(out['tiles'])} tile(s). {out['pitch_note']}",
@@ -1183,7 +1183,7 @@ def build_app() -> Dash:
             stem = str(Path(d) / stem)  # same dir as the mosaic file
         out = logic.export_metadata(s, stem)
         if out["status"] == "error":
-            return _alert(out["error"], "bad"), (no_update,) * 3
+            return (_alert(out["error"], "bad"),) + (no_update,) * 3
         # the JSON is the download artifact; the XML stays on disk (both
         # paths are listed in the alert). Absolute: send_file resolves
         # relative paths against the app root, not the CWD.
@@ -1220,10 +1220,10 @@ def build_app() -> Dash:
             p = logic.final_output_path((name or "").strip() or "mosaic", fmt,
                                         (out_dir or "").strip())
         except ValueError as e:
-            return _alert(str(e), "bad"), (no_update,) * 3
+            return (_alert(str(e), "bad"),) + (no_update,) * 3
         out = logic.generate_mosaic(s, fmt, p)
         if out["status"] == "error":
-            return _alert(out["error"], "bad"), (no_update,) * 3
+            return (_alert(out["error"], "bad"),) + (no_update,) * 3
         s.last_output = (Path(p).name, str(Path(p).resolve()))  # /download route
         v = out["verification"]
         lines = [f"wrote {out['path']} ({out['file_bytes'] // 1024} KiB)",

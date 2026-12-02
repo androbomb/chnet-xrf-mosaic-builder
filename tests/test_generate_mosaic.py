@@ -6,6 +6,8 @@ writers/readers.
 """
 from __future__ import annotations
 
+import json
+
 import numpy as np
 import pytest
 
@@ -19,9 +21,13 @@ H, W, D = 40, 50, 60
 M, Q = 0.01, 0.05
 
 
-def make_calibrated_cube(dir_path, name: str, seed: int):
+def make_calibrated_cube(dir_path, name: str, seed: int,
+                         hot: tuple[int, ...] | None = None):
     rng = np.random.default_rng(seed)
     counts = rng.integers(0, 10, (H, W, D)).astype(np.uint32)
+    if hot is not None:
+        # Phase-I MEDIUM-05: a value beyond float32's exact-integer range (2^24)
+        counts[hot] = 16_777_217
     meta = {
         "format": "data-only", "source_file": name, "n_channels": D,
         "dtype": "uint32", "n_events": int(counts.sum()),
@@ -47,8 +53,9 @@ def _load(s: Session, names):
     return out
 
 
-def setup_session(tmp_path) -> Session:
-    make_calibrated_cube(tmp_path, "t1.npz", 0)
+def setup_session(tmp_path, hot: bool = False) -> Session:
+    make_calibrated_cube(tmp_path, "t1.npz", 0,
+                         hot=(5, 6, 7) if hot else None)
     make_calibrated_cube(tmp_path, "t2.npz", 1)
     s = Session()
     s.local_directory = str(tmp_path)
@@ -169,6 +176,131 @@ def test_export_metadata_json_and_xml(tmp_path):
     # refuses to overwrite existing metadata files
     err = logic.export_metadata(s, str(tmp_path / "meta"))
     assert err["status"] == "error" and "exists" in err["error"]
+
+
+def test_transform_rejects_fractional_x(tmp_path):
+    # Phase-I MEDIUM-03: int(2.7) used to truncate to 2 silently; the
+    # offset must be rejected and left unchanged.
+    s = setup_session(tmp_path)
+    before = dict(s.transforms[0])
+    out = logic.set_transform(s, 0, {"x": 2.7})
+    assert out["status"] == "error", out
+    assert s.transforms[0] == before
+
+
+def test_transform_partial_patch_is_atomic(tmp_path):
+    # Phase-I MEDIUM-03: a later invalid field must not leave the earlier
+    # valid fields already written (cur[key] = value mutated live).
+    s = setup_session(tmp_path)
+    before = dict(s.transforms[0])
+    out = logic.set_transform(s, 0, {"x": 7, "opacity": 2.0})
+    assert out["status"] == "error", out
+    assert s.transforms[0] == before, "partial mutation leaked"
+
+
+def test_transform_flags_need_true_booleans(tmp_path):
+    # Phase-I MEDIUM-03: bool('false') is True in Python — text/ints must
+    # not coerce into flip flags.
+    s = setup_session(tmp_path)
+    before = dict(s.transforms[0])
+    out = logic.set_transform(s, 0, {"flip_x": "false"})
+    assert out["status"] == "error", out
+    assert s.transforms[0] == before
+    # and real booleans keep working
+    ok = logic.set_transform(s, 0, {"flip_x": True})
+    assert ok["status"] == "ok" and s.transforms[0]["flip_x"] is True
+
+
+def test_transform_rejects_nan_inf(tmp_path):
+    s = setup_session(tmp_path)
+    before = dict(s.transforms[0])
+    assert logic.set_transform(s, 0, {"opacity": float("nan")})["status"] == "error"
+    assert logic.set_transform(s, 0, {"x": float("inf")})["status"] == "error"
+    assert s.transforms[0] == before
+
+
+def test_metadata_recreate_string_matches_pipeline(tmp_path):
+    # Phase-I MEDIUM-04: _oriented() applies np.rot90 (counter-clockwise)
+    # first and the flips AFTER the rotation — the documented recipe
+    # ("clockwise 90deg", "pre-rotate flips") described a different pipeline.
+    s = setup_session(tmp_path)
+    out = logic.export_metadata(s, str(tmp_path / "meta"))
+    assert out["status"] == "ok", out
+    rec = json.loads(
+        (tmp_path / "meta.metadata.json").read_text()
+    )["provenance"]["algorithm"]["recreate"]
+    assert "counter-clockwise" in rec, rec
+    assert "post-rotate" in rec, rec
+    assert "pre-rotate" not in rec
+
+
+def test_metadata_source_energy_edges_per_scan(tmp_path):
+    # Phase-I MEDIUM-04: each input is rebinned from ITS OWN calibration
+    # (energy_bin_edges(D, m_i, q_i)); the metadata used to record the
+    # global union range for every input.
+    from xrf_mosaic.processing import energy_bin_edges
+    s = setup_session(tmp_path)
+    out = logic.export_metadata(s, str(tmp_path / "meta"))
+    assert out["status"] == "ok", out
+    meta = json.loads((tmp_path / "meta.metadata.json").read_text())
+    D = meta["n_channels"]
+    inputs = meta["provenance"]["inputs"]
+    ranges = {tuple(t["source_energy_edges"]) for t in inputs}
+    assert len(ranges) == len(inputs), "expected distinct per-scan ranges"
+    for t in inputs:
+        e = energy_bin_edges(D, t["applied_m"], t["applied_q"])
+        assert t["source_energy_edges"] == [float(e[0]), float(e[-1])], t
+    # and the target grid is determined by the metadata alone:
+    # linspace(min per-scan e0, max per-scan eD, D+1)
+    e0 = min(t["source_energy_edges"][0] for t in inputs)
+    e1 = max(t["source_energy_edges"][1] for t in inputs)
+    cal = meta["calibration"]
+    assert abs(cal["m"] - (e1 - e0) / D) < 1e-9
+    assert abs(cal["q"] - (e0 + (e1 - e0) / (2 * D))) < 1e-9
+
+
+def test_fits_high_value_counts_roundtrip_exact(tmp_path):
+    # Phase-I MEDIUM-05: the audit claimed the FITS contract was float32
+    # (lossy above 2^24). The xrfraw writer stores uint32 natively (BZERO
+    # offset) and the read-back keeps uint32, so 2^24+1 must round-trip
+    # EXACTLY in both FITS and NPZ.
+    s = setup_session(tmp_path, hot=True)
+    for fmt in ("fits", "npz"):
+        out = logic.generate_mosaic(s, fmt, str(tmp_path / f"out.{fmt}"))
+        assert out["status"] == "ok", out
+        v = out["verification"]
+        assert v["counts_exact"] is True, v
+        assert v["total_counts_ok"] is True, v
+
+
+def test_fits_export_does_not_claim_float32_loss(tmp_path):
+    # Phase-I MEDIUM-05: the payload note claimed "FITS output is float32
+    # (precision loss vs float64 mosaic)" — the writer stores uint32
+    # natively and the mosaic itself is uint32, so the UX must not suggest
+    # the counts are lossy.
+    s = setup_session(tmp_path)
+    out = logic.generate_mosaic(s, "fits", str(tmp_path / "out.fits"))
+    assert out["status"] == "ok", out
+    assert not out.get("note"), out.get("note")
+
+
+def test_export_metadata_does_not_merge(tmp_path, monkeypatch):
+    # Phase-I HIGH-02: a metadata-only export needs the geometry only
+    # (extent, grid, edges) — it must not run a full merge, and n_events
+    # is null because the mosaic was never computed.
+    import json
+    from pathlib import Path
+    s = setup_session(tmp_path)
+    assert logic.set_transform(s, 1, {"x": 10, "y": 5})["status"] == "ok"
+    calls = []
+    orig = logic.merge_tiles
+    monkeypatch.setattr(logic, "merge_tiles",
+                        lambda *a, **k: calls.append(1) or orig(*a, **k))
+    out = logic.export_metadata(s, str(tmp_path / "meta_nomerge"))
+    assert out["status"] == "ok", out
+    assert not calls, "export_metadata ran a full merge"
+    meta = json.loads(Path(out["paths"][0]).read_text())
+    assert meta["n_events"] is None
 
 
 def test_generate_sidecar_replaces_stale_metadata(tmp_path):

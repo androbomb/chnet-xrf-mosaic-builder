@@ -86,6 +86,15 @@ def test_memory_cap():
         merge_tiles([tile([[1, 2], [3, 4]])], max_working_bytes=1)
 
 
+def test_memory_cap_counts_rebin_temporaries():
+    # HIGH-01: output + one accumulator band fit under the cap, but the
+    # per-band rebin temporaries do not — the preflight must fail BEFORE
+    # allocating them, so the cap is an honest bound on working data.
+    t = Tile(np.zeros((64, 64, 100), dtype=np.int32), np.ones((64, 64), bool), 1., 0.)
+    with pytest.raises(MemoryError, match="cap"):
+        merge_tiles([t], max_working_bytes=2 * 1024**2, acc_budget_bytes=1024**2)
+
+
 def test_reject_uint32_overflow():
     too_large = np.array([[[2**32]]], dtype=np.uint64)
     t = Tile(too_large, np.ones((1,1), bool), 1., 0.5)

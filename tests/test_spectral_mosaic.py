@@ -2,6 +2,24 @@ import numpy as np
 from xrf_mosaic.processing import Tile, merge_tiles
 
 
+def test_rebin_runs_only_on_band_slice(monkeypatch):
+    # HIGH-01: the per-band loop must rebin only the rows the band needs,
+    # not the whole tile cube (rebin is per-pixel along the energy axis).
+    import xrf_mosaic.processing.mosaic as M
+    rows = []
+    orig = M.conservative_rebin
+
+    def counting(counts, *a, **k):
+        rows.append(np.asarray(counts).shape[0])
+        return orig(counts, *a, **k)
+
+    monkeypatch.setattr(M, "conservative_rebin", counting)
+    t = Tile(np.ones((48, 24, 16), dtype=np.uint32), np.ones((48, 24), bool), 1., 0.)
+    merge_tiles([t], acc_budget_bytes=24 * 16 * 8 * 8)  # 8-row bands -> 6 bands
+    assert rows, "conservative_rebin was never called"
+    assert max(rows) <= 8, f"rebin received more than one band of rows: {sorted(set(rows))}"
+
+
 def test_two_tiles_same_depth_different_calibration_union():
     # A: centres 0.5,1.5 keV; B: centres 1,3 keV. Union [0,4], D=2.
     a = Tile(np.array([[[2, 6]]], dtype=np.uint32), np.array([[True]]), 1., 0.5)
