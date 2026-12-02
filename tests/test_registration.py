@@ -349,6 +349,16 @@ def test_graph_selected_mode_only_selected_moves():
     assert p.diagnostics["free_nodes"] == (1,)
 
 
+def test_graph_constraint_with_fixed_j_end():
+    # p_j = p_i + (dx, dy) with j the anchor (fixed): i must move to p_j - d.
+    start = {0: (0, 0), 1: (103, 8)}
+    p = solve_positions(start, [Constraint(1, 0, -100, 0, 0.95)],
+                        anchor=0, radius=32)
+    assert p.proposed_positions[0] == (0, 0)          # anchor frozen
+    assert p.proposed_positions[1] == (100, 0)        # p_i = p_j - (-100, 0)
+    assert not p.rejected_edges
+
+
 def test_graph_radius_bound_verified_after_solve():
     start = {0: (0, 0), 1: (0, 0)}
     p = solve_positions(start, [Constraint(0, 1, 50, 0, 1.0)], anchor=0, radius=32)

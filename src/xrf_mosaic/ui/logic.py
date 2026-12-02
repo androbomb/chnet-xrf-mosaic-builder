@@ -21,9 +21,12 @@ import numpy as np
 from .. import __version__
 from ..data import MAX_CUBE_BYTES, discover_local, load_cube, to_tile
 from ..data.webdav import fetch_file, list_directory
-from ..processing import merge_tiles, mosaic_geometry
+from ..processing import (Constraint, Tile, choose_feature_windows, match_pair,
+                          merge_tiles, mosaic_geometry, solve_positions,
+                          tile_features)
 from ..processing.calibration import (fit_calibration, fit_energy_grid,
                                       parse_decimal)
+from .previews import window_weights
 
 GRID_WARNING_KEV = 1e-3
 CASCADE_STEP = 24          # initial visual cascade, NOT registration
@@ -42,6 +45,7 @@ def _reset_after_fetch(sess) -> None:
     sess.cubes, sess.cube_names, sess.cube_errors = [], [], {}
     sess.cal, sess.transforms = {}, {}
     sess.tiles, sess.align_ready, sess.export_status, sess.window = None, False, None, None
+    _reset_registration(sess)
 
 
 # ---------------------------------------------------------------------------
@@ -128,6 +132,7 @@ def open_selected(sess, selected: list[str], tmp_root: str | None = None,
                     "residual": None, "n_points": None}
                 for i, c in enumerate(cubes)}
     sess.tiles, sess.align_ready, sess.export_status = None, False, None
+    _reset_registration(sess)
     return _ok(loaded=[{"name": n, "shape": list(c.array.shape),
                         "calibrated": c.calibration_m is not None,
                         "has_mask": c.mask is not None}
@@ -233,6 +238,7 @@ def clear_session(sess) -> None:
     sess.export_status = None
     sess.last_output = None
     sess.last_meta = None
+    _reset_registration(sess)
 
 
 def _pitch(axis: np.ndarray | None) -> float | None:
@@ -290,6 +296,7 @@ def begin_alignment(sess) -> dict:
                               "visible": True, "opacity": 1.0}
     sess.tiles = tiles
     sess.align_ready = True
+    _reset_registration(sess)
     return _ok(pitch_note=note,
                tiles=[{"i": i, "name": sess.cube_names[i],
                        "w": t.counts.shape[1], "h": t.counts.shape[0]}
@@ -342,6 +349,12 @@ def set_transform(sess, i: int, patch: dict) -> dict:
             return _err("Opacity must be in [0, 1].")
         candidate[key] = value
     sess.transforms[i] = candidate  # single atomic commit
+    # M3 bookkeeping: every accepted transform is a (possibly manual) edit,
+    # so it must invalidate any pending proposal (race guard) and, once the
+    # user has placed a tile by hand, the last Undo snapshot.
+    sess.transforms_ver += 1
+    if set(patch) & _PLACEMENT_FIELDS:
+        sess.undo_snapshot = None
     return _ok(transform=dict(candidate))
 
 
@@ -591,7 +604,7 @@ def export_metadata(sess, stem: str) -> dict:
         geom = mosaic_geometry(tiles)
     except Exception as exc:
         return _err(f"Geometry: {type(exc).__name__}: {exc}")
-    H, W, D = geom.height, geom.width, geom.depth
+    D = geom.depth
     energy = (geom.energy_edges[:-1] + geom.energy_edges[1:]) / 2
     m_f = float(energy[1] - energy[0]) if D > 1 else \
         float(geom.energy_edges[1] - geom.energy_edges[0])
@@ -680,3 +693,334 @@ def select_action(current, action, n_tiles):
     anchor = sel[-1] if sel else i
     lo, hi = sorted((anchor, i))
     return list(range(lo, hi + 1))
+
+
+# ---------------------------------------------------------------------------
+# Stage 4: registration (phase2 M3) — Optimise placing, Undo, Inspect overlap
+# ---------------------------------------------------------------------------
+# "Optimise placing" = M1 pair matching + M2 robust graph solve, exposed as
+# a PURE proposal: none of the functions below moves a tile on its own.
+# Applying the proposal and Undo are separate, user-confirmed session
+# actions. The sess.transforms_ver counter guards the proposal against
+# concurrent edits (race guard): if any transform changes between computing
+# and applying it, the apply is refused.
+
+_PLACEMENT_FIELDS = {"x", "y", "rot90", "flip_x", "flip_y"}
+
+
+def _reset_registration(sess) -> None:
+    """Drop all M3 bookkeeping (fetch / clear / (re)align)."""
+    sess.transforms_ver = 0
+    sess.undo_snapshot = None
+    sess.pending_proposal = None
+
+
+def _orient_pair(counts, mask, transform):
+    """Apply the tile's rot90 (counter-clockwise steps) then its flips to a
+    cube or to its 2-D mask — the same orientation mosaic._oriented and the
+    canvas /tiles route use, so registration sees exactly what the user
+    sees on the canvas."""
+    counts = None if counts is None else np.asarray(counts)
+    mask = None if mask is None else np.asarray(mask)
+    if transform.get("rot90"):
+        if counts is not None:
+            counts = np.rot90(counts, transform["rot90"], axes=(0, 1))
+        if mask is not None:
+            mask = np.rot90(mask, transform["rot90"], axes=(0, 1))
+    if transform.get("flip_x"):
+        if counts is not None:
+            counts = counts[:, ::-1]
+        if mask is not None:
+            mask = mask[:, ::-1]
+    if transform.get("flip_y"):
+        if counts is not None:
+            counts = counts[::-1]
+        if mask is not None:
+            mask = mask[::-1]
+    return counts, mask
+
+
+def tile_map_for_display(cube, cal: dict, transform: dict, window) -> np.ndarray:
+    """Native-resolution oriented 2-D counts map (Y, X) of one tile.
+
+    Same window integration as the canvas preview (fractional boundary
+    bins, previews.window_weights) but without the preview downscale:
+    inspect_overlap crops it at native pixel resolution.
+    """
+    counts, _ = _orient_pair(cube.array, None, transform)
+    if window is not None and window[1] is not None:
+        _, e, w = window
+        try:
+            if cube.energy is not None:
+                wts = window_weights(counts.shape[-1], e - w / 2, e + w / 2,
+                                     energy=cube.energy)
+            else:
+                wts = window_weights(counts.shape[-1], e - w / 2, e + w / 2,
+                                     m=cal["m"], q=cal["q"])
+            return counts @ wts
+        except ValueError:
+            pass  # window outside the energy range -> total, like the canvas
+    return counts.sum(axis=2)
+
+
+def optimise_placing(sess, *, scope: str, selected: list[int] | None = None,
+                     anchor: int, radius: int) -> dict:
+    """Match the tile pairs (M1) and solve the position graph (M2).
+
+    The result is a PURE proposal stored as sess.pending_proposal: no tile
+    moves. It only becomes real when the user confirms it through
+    apply_proposal (a separate, explicit action), which re-checks the
+    transforms_ver race guard before committing.
+
+    scope 'all': every tile may move (anchor fixed).
+    scope 'selected': exactly one selected tile may move; the anchor is the
+    fixed reference and must be a different tile.
+    """
+    if not sess.align_ready:
+        return _err("Alignment is not active (stage 3 -> Align maps first).")
+    n_tiles = len(sess.cubes)
+    if n_tiles < 2:
+        return _err("Optimise placing needs at least two tiles.")
+    if scope not in ("all", "selected"):
+        return _err("scope must be 'all' or 'selected'.")
+    selected = [i for i in (selected or [])
+                if isinstance(i, int) and 0 <= i < n_tiles]
+    if scope == "selected":
+        if len(selected) != 1:
+            return _err("Select exactly one tile for the 'selected' scope: "
+                        "it is the tile that may move.")
+        if anchor == selected[0]:
+            return _err("The anchor must be a different tile than the "
+                        "selected one (the anchor is the fixed reference).")
+    if anchor not in sess.transforms:
+        return _err(f"Anchor tile {anchor} is not in the alignment.")
+    radius = int(radius)
+    if radius < 0:
+        return _err("Search radius must be >= 0 px.")
+
+    positions = {i: (t["x"], t["y"]) for i, t in sess.transforms.items()}
+    oriented, masks = {}, {}
+    for i, c in enumerate(sess.cubes):
+        counts, mask = _orient_pair(c.array, c.mask, sess.transforms[i])
+        oriented[i], masks[i] = counts, mask
+    tiles = [Tile(counts=c.array,
+                  mask=(c.mask if c.mask is not None
+                        else np.ones(c.array.shape[:2], dtype=bool)),
+                  m=sess.cal[i]["m"], q=sess.cal[i]["q"],
+                  x=positions[i][0], y=positions[i][1],
+                  rot90=sess.transforms[i]["rot90"],
+                  flip_x=sess.transforms[i]["flip_x"],
+                  flip_y=sess.transforms[i]["flip_y"])
+             for i, c in enumerate(sess.cubes)]
+    try:
+        chosen = choose_feature_windows(tiles)
+    except ValueError as exc:
+        return _err(f"Feature windows: {exc}")
+    feats = {i: tile_features(oriented[i], sess.cal[i]["m"], sess.cal[i]["q"],
+                              windows=chosen)
+             for i in range(n_tiles)}
+    common = set.intersection(*[set(f.maps) for f in feats.values()])
+    win_keys = [f"{c:.2f}keV" for c in chosen if f"{c:.2f}keV" in common]
+    if len(win_keys) >= 2:
+        keys, heldout = tuple(win_keys[:-1]), (win_keys[-1],)
+    else:
+        keys, heldout = tuple(["total"] + win_keys), ()
+
+    if scope == "selected":
+        pairs = [(selected[0], j) for j in range(n_tiles) if j != selected[0]]
+    else:
+        pairs = [(i, j) for i in range(n_tiles) for j in range(i + 1, n_tiles)]
+    constraints, pair_info = [], []
+    for i, j in pairs:
+        base = (positions[j][0] - positions[i][0],
+                positions[j][1] - positions[i][1])
+        wa, ha = oriented[i].shape[1], oriented[i].shape[0]
+        wb, hb = oriented[j].shape[1], oriented[j].shape[0]
+        # cheap pre-gate: no shift within radius can make B overlap A
+        if (base[0] >= wa + radius or base[0] <= -(wb + radius)
+                or base[1] >= ha + radius or base[1] <= -(hb + radius)):
+            continue
+        m = match_pair(feats[i], feats[j], base, radius=radius, keys=keys,
+                       heldout_keys=heldout, mask_a=masks[i], mask_b=masks[j],
+                       cube_a=oriented[i], cube_b=oriented[j])
+        if m.best is None:
+            pair_info.append({"i": i, "j": j, "score": None, "id_x": False,
+                              "id_y": False,
+                              "reason": "no overlap in the search radius"})
+            continue
+        id_x = bool(m.axes["x"]["identifiable"])
+        id_y = bool(m.axes["y"]["identifiable"])
+        if not id_x and not id_y:
+            pair_info.append({"i": i, "j": j, "score": float(m.best["score"]),
+                              "id_x": False, "id_y": False,
+                              "reason": "no identifiable axis (wide ridge)"})
+            continue
+        constraints.append(
+            Constraint(i, j, m.best["relative_xy"][0], m.best["relative_xy"][1],
+                       weight=min(1.0, max(0.05, float(m.best["score"]))),
+                       identifiable_x=id_x, identifiable_y=id_y))
+        pair_info.append({"i": i, "j": j, "score": float(m.best["score"]),
+                          "id_x": id_x, "id_y": id_y, "reason": None})
+    try:
+        proposal = solve_positions(positions, constraints, anchor=anchor,
+                                   radius=radius, scope=scope,
+                                   selected=selected[0]
+                                   if scope == "selected" else None)
+    except ValueError as exc:
+        return _err(f"Graph solve: {exc}")
+    per_tile = []
+    for i in sorted(positions):
+        q = proposal.per_tile_quality[i]
+        mine = [p for p in pair_info if p["i"] == i or p["j"] == i]
+        scores = [p["score"] for p in mine if p["score"] is not None]
+        per_tile.append({
+            "i": i, "name": sess.cube_names[i],
+            "dx": q["dx"], "dy": q["dy"], "moved": q["moved"],
+            "in_range": q["in_range"], "reason": q["reason"],
+            "n_pairs": len(mine),
+            "best_score": max(scores) if scores else None,
+            "identifiable_x": bool(mine) and all(p["id_x"] for p in mine),
+            "identifiable_y": bool(mine) and all(p["id_y"] for p in mine),
+        })
+    sess.pending_proposal = {
+        "ver": sess.transforms_ver,
+        "positions": {str(i): list(p) for i, p in
+                      proposal.proposed_positions.items()},
+        "scope": scope, "anchor": anchor, "radius": radius,
+    }
+    return _ok(scope=scope, anchor=anchor, radius=radius,
+               windows=[f"{c:.2f}keV" for c in chosen],
+               heldout=list(heldout),
+               n_pairs=len(constraints),
+               pair_info=pair_info,
+               per_tile=per_tile,
+               n_moved=sum(1 for t in per_tile if t["moved"]),
+               positions={str(i): list(p) for i, p in
+                          proposal.proposed_positions.items()},
+               disconnected=list(proposal.diagnostics.get("disconnected_nodes", [])),
+               rejected_edges=[e["reason"] for e in proposal.rejected_edges])
+
+
+def apply_proposal(sess) -> dict:
+    """Apply the pending Optimise-placing proposal (user-confirmed step).
+
+    The Undo snapshot is captured atomically BEFORE any transform changes;
+    transforms_ver is bumped exactly once for the whole batch. Refused when
+    no proposal is pending or when the proposal is stale (transforms
+    changed after it was computed — the race guard).
+    """
+    p = sess.pending_proposal
+    if p is None:
+        return _err("No proposal to apply — run Optimise placing first.")
+    if p["ver"] != sess.transforms_ver:
+        sess.pending_proposal = None
+        return _err("Tiles were moved after the proposal was computed — "
+                    "re-run Optimise placing.")
+    moved = []
+    for i in sorted(int(k) for k in p["positions"]):
+        x, y = (int(v) for v in p["positions"][str(i)])
+        cur = sess.transforms.get(i)
+        if cur is None:
+            continue
+        if (cur["x"], cur["y"]) != (x, y):
+            moved.append((i, x - cur["x"], y - cur["y"]))
+    if not moved:
+        sess.pending_proposal = None
+        return _ok(moved=[], note="Nothing to move — the tiles are already "
+                                  "at the proposed positions.")
+    sess.undo_snapshot = {i: dict(t) for i, t in sess.transforms.items()}
+    for i, dx, dy in moved:
+        t = sess.transforms[i]
+        t["x"] += dx
+        t["y"] += dy
+    sess.transforms_ver += 1  # one bump for the whole batch
+    sess.pending_proposal = None
+    return _ok(moved=[[i, dx, dy] for i, dx, dy in moved])
+
+
+def undo_placing(sess) -> dict:
+    """Restore the transforms captured before the last applied Optimise
+    placing. Single Undo target: a manual placement edit already cleared
+    the snapshot (see set_transform), so Undo reports it instead of
+    guessing what to revert."""
+    if sess.undo_snapshot is None:
+        return _err("Nothing to undo: no applied Optimise placing yet, or a "
+                    "manual placement edit already invalidated the snapshot.")
+    sess.transforms = {i: dict(t) for i, t in sess.undo_snapshot.items()}
+    sess.undo_snapshot = None
+    sess.transforms_ver += 1
+    sess.pending_proposal = None
+    return _ok(transforms={str(i): dict(t) for i, t in sess.transforms.items()})
+
+
+def inspect_overlap(sess, a: int, b: int, *, zoom: int = 1, roi=None) -> dict:
+    """Native-resolution view of two tiles' overlap (pure — no mutation).
+
+    Both tiles are rendered with the CURRENT display map (window or total,
+    same integration as the canvas) at native resolution. The crops are the
+    intersection of the two bounding boxes, optionally intersected with a
+    user ROI (canvas coordinates) and shrunk about its centre by ``zoom``
+    (1/2/4/8). Unacquired pixels are NaN so plotly renders them
+    transparently.
+    """
+    if not sess.align_ready:
+        return _err("Alignment is not active (stage 3 -> Align maps first).")
+    if a is None or b is None or a == b:
+        return _err("Pick two different aligned tiles.")
+    if a not in sess.transforms or b not in sess.transforms:
+        return _err("Both tiles must be in the alignment.")
+    if int(zoom) not in (1, 2, 4, 8):
+        return _err("Zoom must be 1x, 2x, 4x or 8x.")
+    ta, tb = sess.transforms[a], sess.transforms[b]
+    ma = tile_map_for_display(sess.cubes[a], sess.cal[a], ta, sess.window)
+    mb = tile_map_for_display(sess.cubes[b], sess.cal[b], tb, sess.window)
+    wa, ha = ma.shape[1], ma.shape[0]
+    wb, hb = mb.shape[1], mb.shape[0]
+    ax, ay, bx, by = ta["x"], ta["y"], tb["x"], tb["y"]
+    ox0, oy0 = max(ax, bx), max(ay, by)
+    ox1, oy1 = min(ax + wa, bx + wb), min(ay + ha, by + hb)
+    if ox1 <= ox0 or oy1 <= oy0:
+        return _err("The two tiles do not overlap at their current positions.")
+    full = [ox0, oy0, ox1 - ox0, oy1 - oy0]
+    x, y, w, h = full
+    if roi is not None:
+        try:
+            rx, ry, rw, rh = (int(v) for v in roi)
+        except (TypeError, ValueError):
+            return _err("ROI values must be integers (canvas pixels).")
+        if rw <= 0 or rh <= 0:
+            return _err("ROI width and height must be positive.")
+        ix0, iy0 = max(ox0, rx), max(oy0, ry)
+        ix1, iy1 = min(ox1, rx + rw), min(oy1, ry + rh)
+        if ix1 <= ix0 or iy1 <= iy0:
+            return _err("The ROI does not intersect the tiles' overlap.")
+        x, y, w, h = ix0, iy0, ix1 - ix0, iy1 - iy0
+    w2 = max(1, int(round(w / zoom)))
+    h2 = max(1, int(round(h / zoom)))
+    cx, cy = x + w / 2.0, y + h / 2.0
+    x2 = max(ox0, min(int(round(cx - w2 / 2.0)), ox1 - w2))
+    y2 = max(oy0, min(int(round(cy - h2 / 2.0)), oy1 - h2))
+    crops = {}
+    for key, i in (("a", a), ("b", b)):
+        t = sess.transforms[i]
+        m = ma if key == "a" else mb
+        y0, x0 = y2 - t["y"], x2 - t["x"]
+        crop = m[y0:y0 + h2, x0:x0 + w2].astype(np.float64, copy=True)
+        if sess.cubes[i].mask is not None:
+            # _orient_pair returns (counts, mask): we pass counts=None and
+            # only want the oriented mask back.
+            _, mk = _orient_pair(None, sess.cubes[i].mask, t)
+            crop[~mk[y0:y0 + h2, x0:x0 + w2]] = np.nan
+        crops[key] = crop
+    if sess.window is None:
+        win_desc = "total counts"
+    else:
+        name, e, wkev = sess.window
+        win_desc = f"window {name} ({e:.3g} keV ±{wkev / 2:.3g})"
+    return _ok(a=a, b=b, a_name=sess.cube_names[a], b_name=sess.cube_names[b],
+               map_a=crops["a"], map_b=crops["b"],
+               roi=[x2, y2, w2, h2], full_overlap=full, zoom=int(zoom),
+               summary=(f"tiles {a} ({sess.cube_names[a]}) & {b} "
+                        f"({sess.cube_names[b]}): overlap {full[2]}x{full[3]} px, "
+                        f"showing {w2}x{h2} px at canvas ({x2},{y2}), "
+                        f"zoom {zoom}x, {win_desc}"))

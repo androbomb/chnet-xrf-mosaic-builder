@@ -3,11 +3,14 @@
 
 These tests pin the invariants that matter for the rest of the codebase.
 """
+import numpy as np
 import pytest
 
 pytest.importorskip("dash")
 
 from xrf_mosaic.ui import build_app
+from xrf_mosaic.ui import logic
+from xrf_mosaic.ui.session import Session
 
 
 def _all_ids(node, acc=None):
@@ -599,7 +602,8 @@ def test_refresh_restore_rebuilds_stage_ui(tmp_path):
             return _raw_callback(app, k)
 
         out = raw("_align")(s.id, None)
-        alert, note, status, opts, gen_dis, transforms = out
+        (alert, note, status, opts, gen_dis, transforms,
+         anchor_opts, ovl_a_opts, ovl_b_opts) = out
         assert len(opts) == 2, opts
         assert gen_dis is False
         assert transforms[str(1)]["x"] == s.transforms[1]["x"], "positions must be kept"
@@ -755,3 +759,256 @@ def test_multi_output_error_returns_are_flat():
         assert all(v is no_update or isinstance(v, bool) for v in rest), (
             getattr(cb, "__name__", cb), rest
         )
+
+
+# ---------------------------------------------------------------------------
+# M3 — Optimise placing / Undo / Inspect overlap (logic + callback level)
+# ---------------------------------------------------------------------------
+
+def _make_pattern(h: int, w: int) -> np.ndarray:
+    """2-D multi-frequency integer-count pattern. The x and y periods are
+    incommensurate (no nonzero integer shift reproduces the pattern), so the
+    masked cross-correlation has a single 1.0 peak at the true shift — no
+    aliasing plateau, unlike integer-period textures.
+
+    Two frequencies per axis, all axis-aligned: a (x+y) diagonal term would
+    let the best-x profile absorb y-error along the anti-diagonal, widening
+    each 1-D axis profile past the identifiability ridge
+    (DEFAULT_IDENTIFIABLE_RIDGE). A single frequency per axis still leaves a
+    periodic copy of that wave inside the ±32 search window (2×11.3 ≈ 23 px),
+    producing a secondary lobe up to ~0.97 off the true shift; adding a second
+    incommensurate frequency per axis breaks that copy and keeps the 1-D axis
+    profiles unimodal (measured: unique 1.0 peak, runner-up ≤ 0.97 on-axis,
+    x/y ridge widths 3)."""
+    y, x = np.mgrid[0:h, 0:w]
+    p = (50.0
+         + 15.0 * np.sin(2 * np.pi * x / 12.7)
+         + 6.0 * np.sin(2 * np.pi * x / 8.9 + 0.9)
+         + 12.0 * np.cos(2 * np.pi * y / 11.3)
+         + 5.0 * np.cos(2 * np.pi * y / 6.4 + 1.3))
+    return np.rint(p)
+
+
+def _shifted(pattern: np.ndarray, rx: int, ry: int) -> np.ndarray:
+    """Content of the second tile: the copy of ``pattern`` that aligns with
+    it when the tile's top-left sits at canvas offset (rx, ry) relative to
+    the first tile's top-left (rx, ry are x, y pixels). The copy is
+    zero-padded outside the source; those pixels are unacquired."""
+    h, w = pattern.shape
+    out = np.zeros_like(pattern)
+    u0, v0 = max(0, -ry), max(0, -rx)
+    u1, v1 = min(h, h - ry), min(w, w - rx)
+    out[u0:u1, v0:v1] = pattern[u0 + ry:u1 + ry, v0 + rx:v1 + rx]
+    return out
+
+
+def _write_pattern_cube(dir_path, name, pattern2d, m, q, d, mask=None):
+    from pathlib import Path
+    from xrfraw import Dataset, write_dataset
+    h, w = pattern2d.shape
+    counts = np.repeat(pattern2d[..., None].astype(np.uint16), d, axis=2)
+    if mask is None:
+        mask = np.ones((h, w), dtype=bool)
+    meta = {
+        "format": "data-only", "source_file": name, "n_channels": d,
+        "dtype": "uint16", "n_events": int(counts.sum()),
+        "software": "test", "created_utc": "2026-01-01T00:00:00Z",
+        "calibration": {"m": m, "q": q, "convention": "bin-mean"},
+        "grid": {"x_min": 0.0, "x_step": 1.0, "y_min": 0.0, "y_step": 1.0},
+        "units": {"x": "pixel", "y": "pixel"},
+    }
+    ds = Dataset(img=counts, channel=np.arange(d, dtype=np.uint32),
+                 x_axis=np.arange(w, dtype=np.float64),
+                 y_axis=np.arange(h, dtype=np.float64),
+                 mask=mask, metadata=meta, source_file=name,
+                 n_events=int(counts.sum()),
+                 energy=m * np.arange(d, dtype=np.float64) + q,
+                 calibration_m=m, calibration_q=q, calibrated=True)
+    return write_dataset(ds, Path(dir_path) / name, fmt="npz", overwrite=True)
+
+
+def _m3_session(tmp_path, rx: int = 7, ry: int = -5):
+    """Two aligned tiles: tile 1's content is tile 0's shifted so the true
+    relative placement is (rx, ry) in (x, y) pixels. Tile 1's zero-filled
+    border is unacquired, plus a rectangular unacquired hole in its interior
+    that lands inside the overlap (exercises the mask -> NaN display path).
+    Tiles are 80x100 so the overlap stays above
+    registration.DEFAULT_MIN_OVERLAP (2500 px) through the search."""
+    m, q, d, h, w = 0.01, 0.05, 60, 80, 100
+    pa = _make_pattern(h, w)
+    pb = _shifted(pa, rx, ry)
+    pb[30:36, 40:56] = 0                            # unacquired hole in B
+    _write_pattern_cube(tmp_path, "p1.npz", pa, m, q, d)
+    _write_pattern_cube(tmp_path, "p2.npz", pb, m, q, d, mask=pb > 0)
+    s = Session()
+    s.local_directory = str(tmp_path)
+    s.entries = [{"name": "p1.npz", "href": None, "size": 1},
+                 {"name": "p2.npz", "href": None, "size": 1}]
+    out = logic.open_selected(s, ["p1.npz", "p2.npz"])
+    assert out["status"] == "ok", out
+    assert logic.apply_calibration(s, 0, "0.01", "0.05", [])["status"] == "ok"
+    assert logic.apply_calibration(s, 1, "0.01", "0.05", [])["status"] == "ok"
+    assert logic.begin_alignment(s)["status"] == "ok"
+    return s
+
+
+def test_m3_optimise_proposal_is_pure(tmp_path):
+    s = _m3_session(tmp_path)                       # true relative pos: (7, -5)
+    logic.set_transform(s, 1, {"x": 10, "y": -7})   # start 3 px off
+    before = {i: dict(t) for i, t in s.transforms.items()}
+    out = logic.optimise_placing(s, scope="selected", selected=[1],
+                                 anchor=0, radius=32)
+    assert out["status"] == "ok", out
+    assert out["n_pairs"] >= 1
+    t1 = next(t for t in out["per_tile"] if t["i"] == 1)
+    assert t1["moved"] is True and (t1["dx"], t1["dy"]) == (-3, 2)
+    # Pure: the session is untouched until the user applies.
+    assert s.transforms == before
+    assert s.undo_snapshot is None
+    assert s.pending_proposal is not None
+    assert s.pending_proposal["positions"]["1"] == [7, -5]
+
+
+def test_m3_apply_snapshots_and_undo_restores(tmp_path):
+    s = _m3_session(tmp_path)
+    logic.set_transform(s, 1, {"x": 10, "y": -7})
+    before = {i: dict(t) for i, t in s.transforms.items()}
+    logic.optimise_placing(s, scope="selected", selected=[1], anchor=0, radius=32)
+    out = logic.apply_proposal(s)
+    assert out["status"] == "ok" and out["moved"], out
+    assert s.transforms[1]["x"] == 7 and s.transforms[1]["y"] == -5
+    assert s.pending_proposal is None
+    assert s.undo_snapshot == before
+    ver = s.transforms_ver
+    out = logic.undo_placing(s)
+    assert out["status"] == "ok"
+    assert s.transforms == before
+    assert s.undo_snapshot is None
+    assert s.transforms_ver == ver + 1
+    assert logic.undo_placing(s)["status"] == "error"  # single Undo target
+
+
+def test_m3_manual_edit_invalidates_undo(tmp_path):
+    s = _m3_session(tmp_path)
+    logic.set_transform(s, 1, {"x": 10, "y": -7})
+    logic.optimise_placing(s, scope="selected", selected=[1], anchor=0, radius=32)
+    logic.apply_proposal(s)
+    assert s.undo_snapshot is not None
+    logic.set_transform(s, 1, {"x": 9})             # manual edit after Apply
+    assert s.undo_snapshot is None
+    assert logic.undo_placing(s)["status"] == "error"
+
+
+def test_m3_stale_proposal_refused(tmp_path):
+    s = _m3_session(tmp_path)
+    logic.set_transform(s, 1, {"x": 10, "y": -7})
+    logic.optimise_placing(s, scope="selected", selected=[1], anchor=0, radius=32)
+    logic.set_transform(s, 1, {"x": 11})            # edit while pending (race)
+    out = logic.apply_proposal(s)
+    assert out["status"] == "error" and "re-run" in out["error"]
+    assert s.pending_proposal is None
+    assert s.transforms[1]["x"] == 11               # untouched
+
+
+def test_m3_scope_validation(tmp_path):
+    s = _m3_session(tmp_path)
+    assert logic.optimise_placing(s, scope="selected", selected=[],
+                                  anchor=0, radius=32)["status"] == "error"
+    assert logic.optimise_placing(s, scope="selected", selected=[0, 1],
+                                  anchor=0, radius=32)["status"] == "error"
+    assert logic.optimise_placing(s, scope="selected", selected=[0],
+                                  anchor=0, radius=32)["status"] == "error"
+    assert logic.optimise_placing(s, scope="selected", selected=[5],
+                                  anchor=0, radius=32)["status"] == "error"
+    assert logic.optimise_placing(s, scope="bad", selected=[1],
+                                  anchor=0, radius=32)["status"] == "error"
+
+
+def test_m3_all_scope_keeps_anchor(tmp_path):
+    s = _m3_session(tmp_path)
+    logic.set_transform(s, 1, {"x": 10, "y": -7})
+    out = logic.optimise_placing(s, scope="all", anchor=0, radius=32)
+    assert out["status"] == "ok", out
+    t0 = next(t for t in out["per_tile"] if t["i"] == 0)
+    assert t0["moved"] is False and (t0["dx"], t0["dy"]) == (0, 0)
+    t1 = next(t for t in out["per_tile"] if t["i"] == 1)
+    assert (t1["dx"], t1["dy"]) == (-3, 2)
+
+
+def test_m3_inspect_overlap_native(tmp_path):
+    s = _m3_session(tmp_path, rx=7, ry=-5)
+    logic.set_transform(s, 1, {"x": 500, "y": 500})
+    assert logic.inspect_overlap(s, 0, 1)["status"] == "error"
+    logic.set_transform(s, 1, {"x": 7, "y": -5})    # true overlap
+    out = logic.inspect_overlap(s, 0, 1)
+    assert out["status"] == "ok", out
+    assert out["full_overlap"] == [7, 0, 93, 75]
+    ma, mb = out["map_a"], out["map_b"]
+    assert ma.shape == mb.shape == (75, 93)
+    # Tile 1's interior unacquired hole (crop rows 25:31, cols 40:56)
+    # renders as NaN; everywhere else both tiles agree exactly.
+    assert np.isnan(mb[27, 45]) and np.isfinite(ma[27, 45])
+    ok = ~np.isnan(mb)
+    assert ok.any() and np.allclose(ma[ok], mb[ok])
+    assert int((~ok).sum()) == 6 * 16               # exactly the hole
+    # Zoom halves the ROI about its centre.
+    out2 = logic.inspect_overlap(s, 0, 1, zoom=2)
+    assert out2["status"] == "ok"
+    exp_h = max(1, int(round(75 / 2)))
+    exp_w = max(1, int(round(93 / 2)))
+    assert out2["map_a"].shape == (exp_h, exp_w)
+    assert out2["roi"] != out["roi"]
+    # A windowed map (same window on both sides) still agrees in the overlap.
+    s.window = ("w", 0.30, 0.05)
+    out3 = logic.inspect_overlap(s, 0, 1)
+    assert out3["status"] == "ok"
+    ok3 = ~np.isnan(out3["map_b"])
+    assert np.allclose(out3["map_a"][ok3], out3["map_b"][ok3])
+    assert "keV" in out3["summary"]
+    s.window = None
+
+
+def test_m3_callbacks_end_to_end(tmp_path):
+    from xrf_mosaic.ui import app as ui_app
+    s = _m3_session(tmp_path)
+    ui_app.store._sessions[s.id] = s
+    app = build_app()
+    try:
+        def raw(name):
+            k = next(k for k, v in app.callback_map.items()
+                     if getattr(v["callback"], "__wrapped__",
+                                v["callback"]).__name__ == name)
+            return _raw_callback(app, k)
+
+        logic.set_transform(s, 1, {"x": 10, "y": -7})
+        alert, apply_dis = raw("_optimise")(1, s.id, [1], "selected", 0, 32)
+        assert apply_dis is False
+        assert s.pending_proposal is not None
+        assert "Apply proposal" in str(alert.children)
+
+        transforms, alert2, apply_dis2 = raw("_apply_optimise")(1, s.id)
+        assert transforms["1"]["x"] == 7 and transforms["1"]["y"] == -5
+        assert apply_dis2 is True
+        assert s.undo_snapshot is not None
+        assert raw("_undo_state")(s.id, None) is False
+
+        transforms2, alert3 = raw("_undo")(1, s.id)
+        assert transforms2["1"]["x"] == 10 and transforms2["1"]["y"] == -7
+        assert raw("_undo_state")(s.id, None) is True
+
+        logic.set_transform(s, 1, {"x": 7, "y": -5})
+        fig, alert4 = raw("_inspect_overlap")(1, s.id, 0, 1, 1,
+                                              None, None, None, None)
+        assert fig is not None and len(fig.data) == 2
+        assert "overlap" in str(alert4.children)
+    finally:
+        ui_app.store._sessions.pop(s.id, None)
+
+
+def test_m3_layout_ids_present():
+    ids = _layout_ids()
+    for cid in ("opt-scope", "opt-anchor", "opt-radius", "opt-btn",
+                "opt-apply", "undo-btn", "opt-status", "ovl-a", "ovl-b",
+                "ovl-zoom", "ovl-btn", "ovl-x", "ovl-y", "ovl-w", "ovl-h",
+                "ovl-graph", "ovl-status"):
+        assert cid in ids, f"missing M3 control {cid}"

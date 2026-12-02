@@ -177,6 +177,52 @@ def _map_figure(img2d, cmap: str = "greys_r", logb: bool = True,
     return fig
 
 
+def _overlap_figure(map_a, map_b, a_name: str, b_name: str, roi: list,
+                    full_overlap: list, zoom: int, window_desc: str) -> go.Figure:
+    """Side-by-side native-resolution crops of two tiles' overlap region
+    (Inspect overlap). ``map_a``/``map_b`` are 2-D float arrays of the same
+    shape; unacquired pixels are NaN, which the heatmaps render as empty
+    (transparent) cells.
+    """
+    h, w = np.asarray(map_a).shape
+    fig = go.Figure([
+        go.Heatmap(z=np.asarray(map_a, dtype=float), x=[0, w], y=[0, h],
+                   # heatmap colorbar sides: right/top/bottom only (no "left")
+                   colorbar={"title": {"text": a_name, "side": "top"},
+                             "thickness": 10},
+                   hovertemplate=("x:%{x} · y:%{y}<br>"
+                                  "counts: %{z:.1f}<extra></extra>"),
+                   name=a_name),
+        go.Heatmap(z=np.asarray(map_b, dtype=float), x=[0, w], y=[0, h],
+                   xaxis="x2", yaxis="y2",
+                   colorbar={"title": {"text": b_name, "side": "right"},
+                             "thickness": 10},
+                   hovertemplate=("x:%{x} · y:%{y}<br>"
+                                  "counts: %{z:.1f}<extra></extra>"),
+                   name=b_name),
+    ])
+    x0, y0, fw, fh = full_overlap
+    fig.update_layout(
+        grid={"rows": 2, "columns": 1},
+        annotations=[
+            {"text": f"tile A — {a_name}", "xref": "x domain",
+             "yref": "y domain", "x": 0.5, "y": 0.95, "xanchor": "center",
+             "yanchor": "top", "showarrow": False,
+             "font": {"size": 12, "color": "#8cf"}},
+            {"text": f"tile B — {b_name}", "xref": "x2 domain",
+             "yref": "y2 domain", "x": 0.5, "y": 0.95, "xanchor": "center",
+             "yanchor": "top", "showarrow": False,
+             "font": {"size": 12, "color": "#fc8"}},
+        ],
+        title=(f"overlap {fw}×{fh} px @ canvas ({x0},{y0}) · "
+               f"cropped {w}×{h} px (zoom {zoom}×) · {window_desc}"),
+        height=520,
+        paper_bgcolor="#1b1b1b", plot_bgcolor="#111",
+        font={"size": 11, "color": "#ddd"},
+    )
+    return fig
+
+
 def _match_id(prop_id: str, rtype: str) -> dict | None:
     """Pattern id from a triggered prop_id -> {'index': i[, 'row': j]}.
 
@@ -613,6 +659,86 @@ def build_app() -> Dash:
                  "releases snap to integer pixels. Initial positions are a visual cascade, "
                  "not registration — place tiles exactly.",
                  style={"color": "#888", "fontSize": "0.85em"}),
+
+        # ---------------- stage 4: registration (phase2 M3) ------------------
+        # Optimise placing: M1 pair matching + M2 graph solve -> a PURE
+        # proposal (tiles never move until "Apply proposal" is pressed);
+        # single Undo for the last applied Optimise; Inspect overlap:
+        # native-resolution plotly view of two tiles' overlap.
+        html.Div([
+            html.Div([
+                html.Label("optimise placing: ", style=_LBL),
+                dcc.Dropdown(id="opt-scope", value="selected",
+                             options=[{"label": "selected tile",
+                                       "value": "selected"},
+                                      {"label": "all tiles", "value": "all"}],
+                             style={"display": "inline-block",
+                                    "width": "130px"}),
+                html.Label("  anchor: ", style=_LBL),
+                dcc.Dropdown(id="opt-anchor", value=0,
+                             options=[{"label": "tile 0", "value": 0}],
+                             style={"display": "inline-block", "width": "160px"}),
+                html.Label("  search: ", style=_LBL),
+                dcc.Dropdown(id="opt-radius", value=32,
+                             options=[{"label": f"+/-{r} px", "value": r}
+                                      for r in (16, 32, 64, 128)],
+                             style={"display": "inline-block", "width": "90px"}),
+                html.Button("Optimise placing", id="opt-btn", n_clicks=0,
+                            style={"marginLeft": "10px"}),
+                html.Span(" — x/y only: rotation & flips stay manual",
+                          style={"color": "#888", "fontSize": "0.85em"}),
+            ], style={"marginTop": "10px", "alignItems": "center"}),
+            html.Div([
+                html.Button("Apply proposal", id="opt-apply", n_clicks=0,
+                            disabled=True),
+                html.Button("Undo", id="undo-btn", n_clicks=0, disabled=True,
+                            style={"marginLeft": "8px"}),
+                html.Span(" — Apply moves the tiles as proposed; Undo "
+                          "reverts the last applied Optimise (a manual "
+                          "placement edit disables it)",
+                          style={"color": "#888", "fontSize": "0.85em",
+                                 "marginLeft": "8px"}),
+            ], style={"marginTop": "8px", "alignItems": "center"}),
+            html.Div(id="opt-status",
+                     style={"margin": "8px 0", "whiteSpace": "pre-wrap"}),
+        ], style={"border": "1px solid #444", "padding": "8px", "margin": "10px 0"}),
+        html.Div([
+            html.Div([
+                html.Label("inspect overlap: A ", style=_LBL),
+                dcc.Dropdown(id="ovl-a", value=0,
+                             options=[{"label": "tile 0", "value": 0}],
+                             style={"display": "inline-block", "width": "160px"}),
+                html.Label("  B ", style=_LBL),
+                dcc.Dropdown(id="ovl-b", value=1,
+                             options=[{"label": "tile 0", "value": 0}],
+                             style={"display": "inline-block", "width": "160px"}),
+                html.Label("  zoom ", style=_LBL),
+                dcc.Dropdown(id="ovl-zoom", value=1,
+                             options=[{"label": f"{z}x", "value": z}
+                                      for z in (1, 2, 4, 8)],
+                             style={"display": "inline-block", "width": "70px"}),
+                html.Button("Inspect overlap", id="ovl-btn", n_clicks=0,
+                            style={"marginLeft": "10px"}),
+            ], style={"marginTop": "10px", "alignItems": "center"}),
+            html.Div([
+                html.Label("ROI (canvas px, optional — blank = full overlap): ",
+                           style=_LBL),
+                html.Label("x ", style=_LBL),
+                dcc.Input(id="ovl-x", type="number", style={"width": "5rem"}),
+                html.Label("y ", style=_LBL),
+                dcc.Input(id="ovl-y", type="number", style={"width": "5rem"}),
+                html.Label("w ", style=_LBL),
+                dcc.Input(id="ovl-w", type="number", min=1,
+                          style={"width": "5rem"}),
+                html.Label("h ", style=_LBL),
+                dcc.Input(id="ovl-h", type="number", min=1,
+                          style={"width": "5rem"}),
+            ], style={"marginTop": "8px", "alignItems": "center"}),
+            dcc.Graph(id="ovl-graph", config={"displayModeBar": False},
+                      style={"width": "100%", "maxWidth": "980px"}),
+            html.Div(id="ovl-status", style={"margin": "8px 0"}),
+        ], style={"border": "1px solid #444", "padding": "8px", "margin": "10px 0"}),
+
         html.Div([
             html.Label("preview window: "),
             # searchable line picker (built-in menu search, 2026-12-01c):
@@ -959,7 +1085,10 @@ def build_app() -> Dash:
                    Output("canvas-status", "children"),
                    Output("sel-tile", "options"),
                    Output("gen-btn", "disabled"),
-                   Output("transforms", "data")],
+                   Output("transforms", "data"),
+                   Output("opt-anchor", "options"),
+                   Output("ovl-a", "options"),
+                   Output("ovl-b", "options")],
                   [Input("token", "data"), Input("align-btn", "n_clicks")])
     def _align(token, n):
         if not n:
@@ -975,19 +1104,19 @@ def build_app() -> Dash:
                                f"{len(opts)} tile(s), positions kept.", "good"),
                         "Alignment restored — existing positions kept.",
                         "drag to place · arrow keys nudge (Shift = 10 px) · releases snap to integer pixels",
-                        opts, False, transforms)
-            return (no_update,) * 6
+                        opts, False, transforms, opts, opts, opts)
+            return (no_update,) * 9
         s = _session(token)
         out = logic.begin_alignment(s)
         if out["status"] == "error":
-            return (_alert(out["error"], "bad"),) + (no_update,) * 5
+            return (_alert(out["error"], "bad"),) + (no_update,) * 8
         transforms = {str(i): dict(t) for i, t in s.transforms.items()}
         opts = [{"label": f"tile {i} · {t['name']}", "value": i} for i, t in enumerate(out["tiles"])]
         return _alert(f"Alignment ready — {len(out['tiles'])} tile(s). {out['pitch_note']}",
                       "good"), \
             out["pitch_note"] + " Initial positions are a cascade, not registration.", \
             "drag to place · arrow keys nudge (Shift = 10 px) · releases snap to integer pixels", \
-            opts, False, transforms
+            opts, False, transforms, opts, opts, opts
 
     # ------------------------------------------------------- stage 4: controls
     @app.callback([Output("transforms", "data"), Output("canvas-status", "children")],
@@ -1077,6 +1206,123 @@ def build_app() -> Dash:
         if last is None:
             return no_update, no_update
         return new_transforms, _ctl_status(last[0], last[1])
+
+    # ---------------- stage 4: M3 registration (optimise/apply/undo) ---------
+    @app.callback([Output("opt-status", "children"),
+                   Output("opt-apply", "disabled")],
+                  [Input("opt-btn", "n_clicks"),
+                   State("token", "data"), State("sel-tile", "value"),
+                   State("opt-scope", "value"), State("opt-anchor", "value"),
+                   State("opt-radius", "value")])
+    def _optimise(n, token, selected, scope, anchor, radius):
+        if not n:
+            return no_update, no_update
+        out = logic.optimise_placing(_session(token),
+                                     scope=scope or "selected",
+                                     selected=_selected_list(selected),
+                                     anchor=int(anchor) if anchor is not None else 0,
+                                     radius=int(radius) if radius is not None else 32)
+        if out["status"] == "error":
+            return _alert(out["error"], "bad"), True
+        lines = [f"Proposal (pure — nothing moved yet): scope={out['scope']}, "
+                 f"anchor=tile {out['anchor']}, search ±{out['radius']} px, "
+                 f"{out['n_pairs']} pair(s) matched, "
+                 f"windows: {', '.join(out['windows']) or 'total'}."]
+        for t in out["per_tile"]:
+            if t["moved"]:
+                extra = (f" · best score {t['best_score']:.3f}"
+                         if t["best_score"] is not None else "")
+                lines.append(f"  tile {t['i']} {t['name']}: "
+                             f"move ({t['dx']:+d}, {t['dy']:+d}){extra}")
+            else:
+                why = t["reason"] or ("no informative overlap found"
+                                      if t["n_pairs"] == 0
+                                      else "already at the proposed position")
+                lines.append(f"  tile {t['i']} {t['name']}: not moved ({why})")
+        for r in out["rejected_edges"]:
+            lines.append(f"  rejected edge: {r}")
+        if out["disconnected"]:
+            lines.append(f"  note: tile(s) {out['disconnected']} not connected "
+                         f"to the anchor — left untouched.")
+        if out["n_moved"]:
+            lines.append("Review, then press Apply proposal.")
+            return _alert("\n".join(lines), "good"), False
+        return _alert("\n".join(lines) + "\nNothing to apply.", "warn"), True
+
+    @app.callback([Output("transforms", "data"),
+                   Output("opt-status", "children"),
+                   Output("opt-apply", "disabled")],
+                  [Input("opt-apply", "n_clicks"), State("token", "data")])
+    def _apply_optimise(n, token):
+        if not n:
+            return no_update, no_update, no_update
+        s = _session(token)
+        out = logic.apply_proposal(s)
+        if out["status"] == "error":
+            return no_update, _alert(out["error"], "bad"), True
+        if not out["moved"]:
+            return no_update, _alert(out["note"], "warn"), True
+        transforms = {str(i): dict(t) for i, t in s.transforms.items()}
+        moved = ", ".join(f"tile {i} ({dx:+d},{dy:+d})"
+                          for i, dx, dy in out["moved"])
+        return transforms, \
+            _alert(f"Applied — {moved}. Undo is available until you place a "
+                   "tile by hand.", "good"), \
+            True
+
+    @app.callback([Output("transforms", "data"),
+                   Output("opt-status", "children")],
+                  [Input("undo-btn", "n_clicks"), State("token", "data")])
+    def _undo(n, token):
+        if not n:
+            return no_update, no_update
+        s = _session(token)
+        out = logic.undo_placing(s)
+        if out["status"] == "error":
+            return no_update, _alert(out["error"], "bad")
+        transforms = {str(i): dict(t) for i, t in s.transforms.items()}
+        return transforms, _alert(
+            "Reverted the last applied Optimise placing.", "good")
+
+    # the Undo button mirrors the session snapshot on every transforms change
+    # (drag/nudge commit, Apply, Undo, refresh restore)
+    @app.callback(Output("undo-btn", "disabled"),
+                  [Input("token", "data"), Input("transforms", "data")])
+    def _undo_state(token, _transforms):
+        s = store.get(token)
+        return True if s is None else s.undo_snapshot is None
+
+    # ---------------- stage 4: M3 inspect overlap (native-resolution ROI) ----
+    @app.callback([Output("ovl-graph", "figure"),
+                   Output("ovl-status", "children")],
+                  [Input("ovl-btn", "n_clicks"),
+                   State("token", "data"), State("ovl-a", "value"),
+                   State("ovl-b", "value"), State("ovl-zoom", "value"),
+                   State("ovl-x", "value"), State("ovl-y", "value"),
+                   State("ovl-w", "value"), State("ovl-h", "value")])
+    def _inspect_overlap(n, token, a, b, zoom, x, y, w, h):
+        if not n:
+            return no_update, no_update
+        s = _session(token)
+        roi = None
+        if any(v is not None for v in (x, y, w, h)):
+            if any(v is None for v in (x, y, w, h)):
+                return no_update, _alert(
+                    "The ROI must be either fully empty or four values "
+                    "(x, y, w, h).", "bad")
+            roi = [x, y, w, h]
+        out = logic.inspect_overlap(s, a, b, zoom=zoom or 1, roi=roi)
+        if out["status"] == "error":
+            return no_update, _alert(out["error"], "bad")
+        if s.window is None:
+            win_desc = "total counts"
+        else:
+            name, e, wkev = s.window
+            win_desc = f"window {name} ({e:.3g} keV ±{wkev / 2:.3g})"
+        return (_overlap_figure(out["map_a"], out["map_b"], out["a_name"],
+                                out["b_name"], out["roi"], out["full_overlap"],
+                                out["zoom"], win_desc),
+                _alert(out["summary"], "good"))
 
     # ---------------- stage 4: line picker (dropdown search -> keV) -----------
     @app.callback(Output("win-center", "value"), Input("line-dl", "value"))

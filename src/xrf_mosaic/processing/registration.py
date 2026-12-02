@@ -428,12 +428,16 @@ def solve_positions(positions: dict[int, tuple], constraints, *, anchor: int,
         a_l, b_l = free_idx.get(e.i), free_idx.get(e.j)
         if a_l is None and b_l is None:
             continue  # both endpoints fixed: nothing to solve
+        # Fold fixed endpoints into the row ``p_b - p_a = t``:
+        #   both free:  p_b - p_a = t
+        #   i fixed:    p_b = t + p_i          (row +1 on b, rhs t + start[i])
+        #   j fixed:    p_a = p_j - t          (row -1 on a, rhs t - start[j])
         tx = t[0] + (start[e.i][0] if a_l is None else 0.0)
         if b_l is None:
-            tx = start[e.j][0] - t[0]
+            tx = t[0] - start[e.j][0]
         ty = t[1] + (start[e.i][1] if a_l is None else 0.0)
         if b_l is None:
-            ty = start[e.j][1] - t[1]
+            ty = t[1] - start[e.j][1]
         per_edge.append((e, a_l, b_l, tx, ty))
 
     sols = []

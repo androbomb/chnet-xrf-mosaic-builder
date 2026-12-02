@@ -61,6 +61,20 @@ class Session:
         self.last_output: tuple[str, str] | None = None
         self.last_meta: tuple[str, str] | None = None
 
+        # --- stage 4 (phase2 M3): registration bookkeeping -------------
+        # Bumped by every accepted transform change (set_transform, apply,
+        # undo). An optimise_placing proposal stores the version it was
+        # computed from; apply is refused if the version has moved, so a
+        # slow run can never silently overwrite a concurrent user edit.
+        self.transforms_ver: int = 0
+        # Atomic deep copy of all transforms captured right before an
+        # Optimise placing is applied; the single Undo target. Cleared by
+        # any manual placement edit (x/y/rot90/flip) or by Undo itself.
+        self.undo_snapshot: dict[int, dict] | None = None
+        # Pure result of the last optimise_placing run (never mutates tile
+        # placements); consumed by apply_proposal.
+        self.pending_proposal: dict | None = None
+
     def touch(self) -> None:
         self.last_seen = time.monotonic()
 
