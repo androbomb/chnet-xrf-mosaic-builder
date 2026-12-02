@@ -1,0 +1,5811 @@
+{
+  "env": {
+    "python": "3.12.16",
+    "numpy": "2.5.5",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.36",
+    "repo": "/workspace/exchange/chnet-xrf-mosaic-builder"
+  },
+  "synthetic": {
+    "design": {
+      "shape": [
+        120,
+        90,
+        100
+      ],
+      "m_q": [
+        0.05,
+        30.0
+      ],
+      "truth_xy": [
+        7,
+        -5
+      ],
+      "manual_xy": [
+        19,
+        -14
+      ],
+      "expected_correction": [
+        -12,
+        9
+      ],
+      "radius": 32,
+      "windows": [
+        31.0,
+        32.5,
+        34.0
+      ],
+      "noise": "Poisson realization of per-pixel expected counts; scene = 4-term brightness texture x spatial blend of two material profiles (31.2/33.8 keV) over background; scale_b in {0.5,1,2}"
+    },
+    "n_configs": 192,
+    "match_time_s_total": 64.52,
+    "match_time_ms_per_call_mean": 336.04,
+    "by_features": {
+      "total": {
+        "n": 96,
+        "exact_recovery": "96/96",
+        "mean_score_at_truth": 0.9965,
+        "spectral_sep_best_minus_manual": null
+      },
+      "multi": {
+        "n": 96,
+        "exact_recovery": "96/96",
+        "mean_score_at_truth": 0.9581,
+        "spectral_sep_best_minus_manual": 0.0379
+      }
+    },
+    "rows": [
+      {
+        "rot90": 0,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9952,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 3
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 0,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9448,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9865,
+        "spectral_at_manual": 0.9508
+      },
+      {
+        "rot90": 0,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9951,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 3
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 0,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9456,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9651,
+        "spectral_at_manual": 0.9246
+      },
+      {
+        "rot90": 0,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9969,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 0,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9596,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9915,
+        "spectral_at_manual": 0.9563
+      },
+      {
+        "rot90": 0,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9967,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 0,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9606,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9702,
+        "spectral_at_manual": 0.9299
+      },
+      {
+        "rot90": 0,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9976,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 0,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9695,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9936,
+        "spectral_at_manual": 0.9585
+      },
+      {
+        "rot90": 0,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9976,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 0,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9694,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9723,
+        "spectral_at_manual": 0.9321
+      },
+      {
+        "rot90": 0,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9951,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 3
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 0,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9452,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9866,
+        "spectral_at_manual": 0.9512
+      },
+      {
+        "rot90": 0,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9952,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 0,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9436,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9653,
+        "spectral_at_manual": 0.9248
+      },
+      {
+        "rot90": 0,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9967,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 3
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 0,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9612,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9915,
+        "spectral_at_manual": 0.9563
+      },
+      {
+        "rot90": 0,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9968,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 0,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9608,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9702,
+        "spectral_at_manual": 0.93
+      },
+      {
+        "rot90": 0,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9975,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 0,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9697,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9937,
+        "spectral_at_manual": 0.9584
+      },
+      {
+        "rot90": 0,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9976,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 0,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9693,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9723,
+        "spectral_at_manual": 0.9322
+      },
+      {
+        "rot90": 0,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9953,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 0,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9436,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9865,
+        "spectral_at_manual": 0.9509
+      },
+      {
+        "rot90": 0,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9953,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 0,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9433,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9652,
+        "spectral_at_manual": 0.9246
+      },
+      {
+        "rot90": 0,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9967,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 0,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9594,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9916,
+        "spectral_at_manual": 0.9563
+      },
+      {
+        "rot90": 0,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9968,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 0,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9585,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9702,
+        "spectral_at_manual": 0.9298
+      },
+      {
+        "rot90": 0,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9976,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 0,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9687,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9937,
+        "spectral_at_manual": 0.9585
+      },
+      {
+        "rot90": 0,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9976,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 0,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9689,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9724,
+        "spectral_at_manual": 0.9319
+      },
+      {
+        "rot90": 0,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9953,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 3
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 0,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9461,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9865,
+        "spectral_at_manual": 0.9508
+      },
+      {
+        "rot90": 0,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9952,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 0,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9449,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9654,
+        "spectral_at_manual": 0.9246
+      },
+      {
+        "rot90": 0,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9968,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 3
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 0,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.96,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9915,
+        "spectral_at_manual": 0.9565
+      },
+      {
+        "rot90": 0,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9968,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 0,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9608,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9702,
+        "spectral_at_manual": 0.9299
+      },
+      {
+        "rot90": 0,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9976,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 0,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9698,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9937,
+        "spectral_at_manual": 0.9587
+      },
+      {
+        "rot90": 0,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9976,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 0,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9692,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9724,
+        "spectral_at_manual": 0.9322
+      },
+      {
+        "rot90": 1,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9951,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 1,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9437,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9863,
+        "spectral_at_manual": 0.9508
+      },
+      {
+        "rot90": 1,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9953,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 1,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9442,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9654,
+        "spectral_at_manual": 0.9246
+      },
+      {
+        "rot90": 1,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9968,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 1,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9599,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9915,
+        "spectral_at_manual": 0.9563
+      },
+      {
+        "rot90": 1,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9967,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 3
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 1,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9605,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9703,
+        "spectral_at_manual": 0.9296
+      },
+      {
+        "rot90": 1,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9975,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 1,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9691,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9937,
+        "spectral_at_manual": 0.9583
+      },
+      {
+        "rot90": 1,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9976,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 3
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 1,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9695,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9724,
+        "spectral_at_manual": 0.9319
+      },
+      {
+        "rot90": 1,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9951,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 1,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9449,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9864,
+        "spectral_at_manual": 0.9508
+      },
+      {
+        "rot90": 1,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9952,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 1,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9449,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9654,
+        "spectral_at_manual": 0.9246
+      },
+      {
+        "rot90": 1,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9968,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 3
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 1,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.96,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9915,
+        "spectral_at_manual": 0.9563
+      },
+      {
+        "rot90": 1,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9968,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 1,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9609,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9702,
+        "spectral_at_manual": 0.9298
+      },
+      {
+        "rot90": 1,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9976,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 3
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 1,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9698,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9937,
+        "spectral_at_manual": 0.9585
+      },
+      {
+        "rot90": 1,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9976,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 1,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9692,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9724,
+        "spectral_at_manual": 0.9322
+      },
+      {
+        "rot90": 1,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9951,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 3
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 1,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9446,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9865,
+        "spectral_at_manual": 0.9512
+      },
+      {
+        "rot90": 1,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9952,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 3
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 1,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9445,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9651,
+        "spectral_at_manual": 0.9245
+      },
+      {
+        "rot90": 1,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9967,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 3
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 1,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9599,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9915,
+        "spectral_at_manual": 0.9561
+      },
+      {
+        "rot90": 1,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9969,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 3
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 1,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9607,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9701,
+        "spectral_at_manual": 0.9299
+      },
+      {
+        "rot90": 1,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9976,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 1,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9693,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9937,
+        "spectral_at_manual": 0.9586
+      },
+      {
+        "rot90": 1,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9976,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 1,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9691,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9724,
+        "spectral_at_manual": 0.932
+      },
+      {
+        "rot90": 1,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9952,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 3
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 1,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.945,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9865,
+        "spectral_at_manual": 0.9513
+      },
+      {
+        "rot90": 1,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9953,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 3
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 1,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9442,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9652,
+        "spectral_at_manual": 0.9246
+      },
+      {
+        "rot90": 1,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9968,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 3
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 1,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9596,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9916,
+        "spectral_at_manual": 0.9562
+      },
+      {
+        "rot90": 1,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9969,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 1,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9598,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9703,
+        "spectral_at_manual": 0.9298
+      },
+      {
+        "rot90": 1,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9977,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 3
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 1,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9701,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9937,
+        "spectral_at_manual": 0.9584
+      },
+      {
+        "rot90": 1,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9977,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 1,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.969,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9723,
+        "spectral_at_manual": 0.932
+      },
+      {
+        "rot90": 2,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9951,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 3
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 2,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.945,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9865,
+        "spectral_at_manual": 0.951
+      },
+      {
+        "rot90": 2,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9954,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 3
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 2,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9455,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9654,
+        "spectral_at_manual": 0.9249
+      },
+      {
+        "rot90": 2,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9967,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 2,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9605,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9915,
+        "spectral_at_manual": 0.9563
+      },
+      {
+        "rot90": 2,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9968,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 2,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9607,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9702,
+        "spectral_at_manual": 0.9299
+      },
+      {
+        "rot90": 2,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9976,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 3
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 2,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9695,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9937,
+        "spectral_at_manual": 0.9583
+      },
+      {
+        "rot90": 2,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9977,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 2,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9693,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9724,
+        "spectral_at_manual": 0.9322
+      },
+      {
+        "rot90": 2,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9951,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 2,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.944,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9864,
+        "spectral_at_manual": 0.9512
+      },
+      {
+        "rot90": 2,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9953,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 2,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9466,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9653,
+        "spectral_at_manual": 0.9248
+      },
+      {
+        "rot90": 2,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9968,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 3
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 2,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9598,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9916,
+        "spectral_at_manual": 0.9562
+      },
+      {
+        "rot90": 2,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9969,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 2,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9609,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9702,
+        "spectral_at_manual": 0.9301
+      },
+      {
+        "rot90": 2,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9977,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 2,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9691,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9937,
+        "spectral_at_manual": 0.9585
+      },
+      {
+        "rot90": 2,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9976,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 2,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9697,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9723,
+        "spectral_at_manual": 0.9323
+      },
+      {
+        "rot90": 2,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9952,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 2,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9447,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9864,
+        "spectral_at_manual": 0.9509
+      },
+      {
+        "rot90": 2,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9952,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 2,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9448,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9651,
+        "spectral_at_manual": 0.9248
+      },
+      {
+        "rot90": 2,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9968,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 2,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9605,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9915,
+        "spectral_at_manual": 0.9565
+      },
+      {
+        "rot90": 2,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9968,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 2,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9613,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9702,
+        "spectral_at_manual": 0.9301
+      },
+      {
+        "rot90": 2,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9976,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 2,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9693,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9937,
+        "spectral_at_manual": 0.9585
+      },
+      {
+        "rot90": 2,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9976,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 2,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9695,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9723,
+        "spectral_at_manual": 0.9323
+      },
+      {
+        "rot90": 2,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9954,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 3
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 2,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9449,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9865,
+        "spectral_at_manual": 0.9511
+      },
+      {
+        "rot90": 2,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9952,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 2,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9426,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9652,
+        "spectral_at_manual": 0.9246
+      },
+      {
+        "rot90": 2,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9969,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 2,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9606,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9915,
+        "spectral_at_manual": 0.9562
+      },
+      {
+        "rot90": 2,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9969,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 2,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9593,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9701,
+        "spectral_at_manual": 0.93
+      },
+      {
+        "rot90": 2,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9977,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 2,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9697,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9937,
+        "spectral_at_manual": 0.9584
+      },
+      {
+        "rot90": 2,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9976,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 2,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9693,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9723,
+        "spectral_at_manual": 0.9322
+      },
+      {
+        "rot90": 3,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9952,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 3
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 3,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9456,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9865,
+        "spectral_at_manual": 0.951
+      },
+      {
+        "rot90": 3,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9952,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 3
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 3,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9445,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9653,
+        "spectral_at_manual": 0.9243
+      },
+      {
+        "rot90": 3,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9968,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 3
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 3,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9598,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9915,
+        "spectral_at_manual": 0.9563
+      },
+      {
+        "rot90": 3,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9968,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 3
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 3,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9603,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9703,
+        "spectral_at_manual": 0.9297
+      },
+      {
+        "rot90": 3,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9977,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 3,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9696,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9937,
+        "spectral_at_manual": 0.9586
+      },
+      {
+        "rot90": 3,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9976,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 3
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 3,
+        "flip_x": false,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9698,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9724,
+        "spectral_at_manual": 0.9317
+      },
+      {
+        "rot90": 3,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9951,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 3,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9435,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9866,
+        "spectral_at_manual": 0.9509
+      },
+      {
+        "rot90": 3,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9952,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 3,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9455,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9654,
+        "spectral_at_manual": 0.9249
+      },
+      {
+        "rot90": 3,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9968,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 3,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9592,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9916,
+        "spectral_at_manual": 0.9562
+      },
+      {
+        "rot90": 3,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9969,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 3,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9611,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9702,
+        "spectral_at_manual": 0.9298
+      },
+      {
+        "rot90": 3,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9976,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 3,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9689,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9937,
+        "spectral_at_manual": 0.9585
+      },
+      {
+        "rot90": 3,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9976,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 3,
+        "flip_x": false,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9689,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9724,
+        "spectral_at_manual": 0.9318
+      },
+      {
+        "rot90": 3,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9951,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 3
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 3,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9448,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9864,
+        "spectral_at_manual": 0.9507
+      },
+      {
+        "rot90": 3,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9952,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 3,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.944,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9651,
+        "spectral_at_manual": 0.9246
+      },
+      {
+        "rot90": 3,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9969,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 3,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9594,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9916,
+        "spectral_at_manual": 0.9563
+      },
+      {
+        "rot90": 3,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9968,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 3,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.96,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9702,
+        "spectral_at_manual": 0.9299
+      },
+      {
+        "rot90": 3,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9976,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 3,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.969,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9937,
+        "spectral_at_manual": 0.9585
+      },
+      {
+        "rot90": 3,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9976,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 3,
+        "flip_x": true,
+        "flip_y": false,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9692,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9723,
+        "spectral_at_manual": 0.9321
+      },
+      {
+        "rot90": 3,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9953,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 3
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 3,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9456,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9864,
+        "spectral_at_manual": 0.9506
+      },
+      {
+        "rot90": 3,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9951,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 3,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 0.5,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9453,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9651,
+        "spectral_at_manual": 0.9246
+      },
+      {
+        "rot90": 3,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9969,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 3,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9604,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9915,
+        "spectral_at_manual": 0.956
+      },
+      {
+        "rot90": 3,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9968,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 3,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 1.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9607,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9702,
+        "spectral_at_manual": 0.9298
+      },
+      {
+        "rot90": 3,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9976,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 3,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": false,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9696,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9937,
+        "spectral_at_manual": 0.9583
+      },
+      {
+        "rot90": 3,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "total",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9976,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 2
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": null,
+        "spectral_at_manual": null
+      },
+      {
+        "rot90": 3,
+        "flip_x": true,
+        "flip_y": true,
+        "scale_b": 2.0,
+        "hole": true,
+        "features": "multi",
+        "expected": [
+          -12,
+          9
+        ],
+        "best": [
+          -12,
+          9
+        ],
+        "ok": true,
+        "score": 0.9692,
+        "n_scored": 4225,
+        "ridge": {
+          "x": 1,
+          "y": 1
+        },
+        "identifiable": {
+          "x": true,
+          "y": true
+        },
+        "spectral_at_best": 0.9723,
+        "spectral_at_manual": 0.9321
+      }
+    ]
+  },
+  "graph_grid_consistent": {
+    "n_tiles": 8,
+    "n_edges": 10,
+    "anchor_fixed": true,
+    "disconnected_untouched": true,
+    "exact_recovery": true,
+    "max_deviation_from_start_px": 0,
+    "n_accepted": 10,
+    "n_rejected": 0,
+    "solve_time_ms": 1.505
+  },
+  "graph_grid_outlier": {
+    "outlier_edge": [
+      1,
+      2
+    ],
+    "outlier_offset_px": 50,
+    "outlier_rejected": true,
+    "outlier_residual_px": 50.0,
+    "exact_recovery": true,
+    "max_deviation_from_start_px": 0,
+    "n_accepted": 10,
+    "n_rejected": 1,
+    "solve_time_ms": 0.238
+  },
+  "graph_loop_distributed": {
+    "loop_error_px": 20,
+    "n_rejected": 0,
+    "max_displacement_from_manual_px": 10,
+    "note": "loop closure error is distributed over the cycle, not rejected; per-edge gate targets gross single-edge outliers",
+    "solve_time_ms": 0.103
+  },
+  "graph_timing_us_best_of_11": {
+    "2": 52.1,
+    "4": 72.4,
+    "8": 103.3,
+    "16": 175.9
+  },
+  "real_pair": {
+    "mosaic": "/workspace/exchange/chnet-xrf-mosaic-builder/test_data/ragazzo_triste/mosaic_ragazzo_triste.ome.tif",
+    "shapes": {
+      "A_oriented": [
+        140,
+        277,
+        500
+      ],
+      "B_oriented": [
+        142,
+        175,
+        500
+      ]
+    },
+    "sha256_match_provenance": [
+      true,
+      true
+    ],
+    "base_xy": [
+      -123,
+      5
+    ],
+    "read_s": 0.301,
+    "ridges": {
+      "x": 65,
+      "y": 1
+    },
+    "identifiable": {
+      "x": false,
+      "y": true
+    },
+    "claim": "NO ground truth supplied; no unambiguous exact x shift claimed (per Phase I finding: x ridge is wide, y better identifiable).",
+    "total_only": {
+      "windows_keV": [],
+      "n_scored": 4152,
+      "cold_feature_ms": 11.1,
+      "cold_match_ms": 332.6,
+      "warm_match_ms": 330.2,
+      "best_shift": [
+        -24,
+        -14
+      ],
+      "best_score": 0.9,
+      "baseline_score": 0.1402,
+      "axes": {
+        "x": {
+          "identifiable": false,
+          "ridge_width": 46,
+          "peak_shift": -24
+        },
+        "y": {
+          "identifiable": true,
+          "ridge_width": 1,
+          "peak_shift": -14
+        }
+      },
+      "top_candidates": [
+        {
+          "shift_xy": [
+            -24,
+            -14
+          ],
+          "score": 0.9,
+          "spectral_cosine": 0.9278
+        },
+        {
+          "shift_xy": [
+            -16,
+            -14
+          ],
+          "score": 0.8692,
+          "spectral_cosine": 0.9197
+        },
+        {
+          "shift_xy": [
+            -31,
+            -14
+          ],
+          "score": 0.868,
+          "spectral_cosine": 0.9177
+        }
+      ]
+    },
+    "multi": {
+      "windows_keV": [
+        10.632,
+        15.603,
+        18.089
+      ],
+      "n_scored": 4152,
+      "cold_feature_ms": 15.1,
+      "cold_match_ms": 667.5,
+      "warm_match_ms": 772.0,
+      "best_shift": [
+        -25,
+        -14
+      ],
+      "best_score": 0.8719,
+      "baseline_score": 0.3972,
+      "axes": {
+        "x": {
+          "identifiable": false,
+          "ridge_width": 65,
+          "peak_shift": -25
+        },
+        "y": {
+          "identifiable": true,
+          "ridge_width": 1,
+          "peak_shift": -14
+        }
+      },
+      "top_candidates": [
+        {
+          "shift_xy": [
+            -25,
+            -14
+          ],
+          "score": 0.8719,
+          "spectral_cosine": 0.9265
+        },
+        {
+          "shift_xy": [
+            -32,
+            -14
+          ],
+          "score": 0.8505,
+          "spectral_cosine": 0.9157
+        },
+        {
+          "shift_xy": [
+            -10,
+            -14
+          ],
+          "score": 0.8501,
+          "spectral_cosine": 0.9171
+        }
+      ]
+    },
+    "figure": "real_pair_landscape.png"
+  },
+  "test_suite": {
+    "summary": "169 passed, 1 skipped in 18.05s",
+    "exit_code": 0
+  },
+  "wall_s": 104.6,
+  "peak_rss_mb": 275.5
+}
