@@ -1,7 +1,7 @@
 # AGENTS.md — MA-XRF Mosaic Builder
 
-Read this file, `operational_plan.md`, `scientific_notes.md`, `docs/data_contract.md`,
-`docs/test_plan.md` and `to_do.md` before changing code.
+Read this file, `operational_plan.md`, `scientific_notes.md`, `data_contract.md`,
+`test_plan.md` and `to_do.md` before changing code.
 
 ## 0. Bootstrap / authority
 
@@ -131,9 +131,9 @@ lean code; formats shared with `chnet-xrf-raw-data-converter` v0.1.4 or newer
 
 - `operational_plan.md`: scope, milestones and acceptance gates.
 - `scientific_notes.md`: numerical definitions and test examples.
-- `docs/data_contract.md`: I/O and serialization, pending upstream validation.
-- `docs/ui_spec.md`: page flow, interactions, performance.
-- `docs/test_plan.md`: exact golden tests and pending integration tests.
+- `data_contract.md`: I/O and serialization, pending upstream validation.
+- `ui_spec.md`: page flow, interactions, performance.
+- `test_plan.md`: exact golden tests and pending integration tests.
 - `to_do.md`: Now/Next/Later/Blocked + executed verification log.
 - `timeline.md`: append-only dated decisions.
 - `README.md`: tell the truth about M0 scaffold vs functioning application.

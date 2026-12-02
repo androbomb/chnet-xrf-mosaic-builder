@@ -7,4 +7,4 @@ podman build -t xrf-mosaic -f deploy/wslc/Containerfile .
 # Adapt run/bind/ports to the actual institutional WSLC service
 ```
 
-After M1-M5, verify on target host: Python version, mounted server-visible data directories, HTTPS and restricted WebDAV network destinations, per-user session isolation, Jupyter inline behavior (where relevant), bounded memory, four-format round-trip and numerical parity. Mark VERIFIED only after recording command, date and outcome in `to_do.md`.
+After M1-M5, verify on target host: Python version, mounted server-visible data directories, HTTPS and restricted WebDAV network destinations, per-user session isolation, Jupyter inline behavior (where relevant), bounded memory, four-format round-trip and numerical parity. Mark VERIFIED only after recording command, date and outcome in `docs/to_do.md`.

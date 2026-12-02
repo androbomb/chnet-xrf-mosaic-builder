@@ -1,4 +1,4 @@
-# CHNet XRF Mosaic Builder
+# MA-XRF Mosaic Builder
 
 Web tool (Python / Dash) to rebuild a single MA-XRF `(H,W,D)` cube from N
 partial scans: load tiles from local directories or WebDAV, calibrate the
@@ -7,11 +7,19 @@ energy axis (m/q or reference points), align tiles by dragging on a canvas
 count-conserving energy rebin and masked overlap means, and export the
 mosaic as NPZ, HDF5, OME-TIFF or FITS through `xrfraw.write_dataset`.
 
-**Status:** M1–M4 complete and tested (81 pytest + browser E2E on 2-tile and
-8-tile sessions). See `operational_plan.md` and `to_do.md` for the milestone
-history and `example.ipynb` for a self-contained walkthrough.
+**Status:** v0.1.0 (2026-12-02) — complete four-stage app, 128 tests +
+browser E2E. Published on PyPI as [`xrf-mosaic`](https://pypi.org/project/xrf-mosaic/).
+See `docs/operational_plan.md` and `docs/to_do.md` for the milestone history
+and `example.ipynb` for a self-contained walkthrough.
 
-## Setup
+## Install
+
+```bash
+pip install xrf-mosaic                # core
+pip install "xrf-mosaic[webdav]"      # + WebDAV data source (requests)
+```
+
+From a repository checkout (development):
 
 ```bash
 uv sync                              # core (numpy, dash, xrfraw[fits], ...)
@@ -22,18 +30,17 @@ uv run python -m pytest -q tests/    # full suite
 Optional Jupyter kernel (used by `example.ipynb`):
 
 ```bash
-uv run python -m ipykernel install --user --name xrf-mosaic \
+python -m ipykernel install --user --name xrf-mosaic \
     --display-name "Python (xrf-mosaic)"
 ```
 
 ## Run the app
 
-Terminal:
-
 ```bash
-uv run python -m xrf_mosaic          # serves the UI on 0.0.0.0:8765
+xrf-mosaic                           # serves the UI on 0.0.0.0:8765
 ```
 
+Equivalently: `python -m xrf_mosaic` (or `uv run xrf-mosaic` in a uv project).
 Or from a Jupyter notebook:
 
 ```python
@@ -64,9 +71,8 @@ app.run(jupyter_mode="inline", debug=False, jupyter_height=1000)
 ### Accepted input formats
 
 - xrfraw-format cubes: NPZ, HDF5, OME-TIFF, FITS (via `xrfraw` readers);
-- legacy img-only NPZ / HDF5 (pre-converter scans, e.g. the Mantegna and
-  Ragazzo-triste series) via the bundled `load_cube`, calibration done in
-  stage 3.
+- legacy img-only NPZ / HDF5 (pre-converter scans) via the bundled
+  `load_cube`, calibration done in stage 3.
 
 All paths refer to the **Python server's** filesystem; browsers cannot read
 local directories directly.
@@ -96,10 +102,10 @@ functions used by the UI — the same code path unit-tested without Dash.
 
 | File / directory | Meaning |
 | --- | --- |
-| `AGENTS.md` | Coding-agent rules, constraints and scientific invariants |
-| `operational_plan.md` | M0–M5 roadmap and acceptance criteria |
-| `scientific_notes.md` | Geometry, calibration, conservative rebin, overlap maths |
-| `to_do.md` / `timeline.md` | Live task and decision log |
+| `docs/AGENTS.md` | Coding-agent rules, constraints and scientific invariants |
+| `docs/operational_plan.md` | M0–M5 roadmap and acceptance criteria |
+| `docs/scientific_notes.md` | Geometry, calibration, conservative rebin, overlap maths |
+| `docs/to_do.md` / `docs/timeline.md` | Live task and decision log |
 | `docs/data_contract.md` | Format adapters, WebDAV, masks, writer policy |
 | `docs/ui_spec.md` | Four-stage UI/UX and interaction states |
 | `docs/test_plan.md` | Test inventory (T-numbers) |
@@ -107,8 +113,8 @@ functions used by the UI — the same code path unit-tested without Dash.
 | `src/xrf_mosaic/data/` | `load_cube` (4 formats + legacy), WebDAV client, line catalogue |
 | `src/xrf_mosaic/processing/` | `Tile`/`merge_tiles`, calibration fit, conservative rebin |
 | `src/xrf_mosaic/ui/` | Dash app, pure stage logic, PNG previews, server-side sessions |
-| `tests/` | 81 tests: readers, WebDAV, calibration, geometry, UI, credentials, E2E logic |
-| `deploy/` | Deployment notes (operator-managed, not agent-tested) |
+| `tests/` | 128 tests: readers, WebDAV, calibration, geometry, UI, credentials, E2E logic |
+| `deploy/` | Deployment notes (pip/PyPI, uv, Docker, Apptainer, WSLC) |
 | `test_data/` | Local measurement data (gitignored) |
 
 ## Reference projects
@@ -124,3 +130,7 @@ functions used by the UI — the same code path unit-tested without Dash.
 No measurement data or credentials are bundled; `test_data/` is gitignored.
 Credentials (WebDAV) live only in a server-side session store
 (`secrets.token_urlsafe` tokens, TTL 3600 s) and never reach the browser.
+
+## License
+
+MIT — see [LICENSE](LICENSE). Citation: see [CITATION.cff](CITATION.cff).

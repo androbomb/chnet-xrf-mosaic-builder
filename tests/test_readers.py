@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from xrf_mosaic.data import MAX_CUBE_BYTES, load_cube, to_tile
+from xrf_mosaic.data import load_cube, to_tile
 
 H, W, D = 3, 5, 8
 M, Q = 0.0125, 0.003

@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "xrf-mosaic"
+type: software
+description: "MA-XRF multi-scan mosaic builder (Dash web app): load XRF tiles from local directories or WebDAV, energy calibration, drag-and-drop alignment, count-conserving spectral merge, export to NPZ/HDF5/OME-TIFF/FITS."
+authors:
+  - name: "Alessandro Bombini"
+version: 0.1.0
+date-released: 2026-12-02
+license: MIT
+repository-code: "https://github.com/androbomb/chnet-xrf-mosaic-builder"
+url: "https://github.com/androbomb/chnet-xrf-mosaic-builder"
+keywords:
+  - x-ray-fluorescence
+  - xrf
+  - maxrf
+  - mosaicing
+  - ome-tiff
+  - spectroscopy

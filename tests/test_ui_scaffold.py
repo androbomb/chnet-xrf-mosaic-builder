@@ -114,7 +114,7 @@ def _raw_callback(app, key):
 
 def test_line_picker_search_and_free_kev_inputs_present():
     ids = _layout_ids()
-    # the separate "cerca elemento" field was removed (2026-12-01c): the
+    # the separate "search element" field was removed (2026-12-01c): the
     # dropdown's built-in menu search does the filtering
     for cid in ("line-dl", "win-center", "win-width"):
         assert cid in ids, f"missing line picker control {cid}"
@@ -699,7 +699,6 @@ def test_reload_rearms_download_buttons(tmp_path):
 def test_reload_rearms_nothing_without_session():
     """Unknown token + no click: pure no_updates (no crash, no fake state)."""
     from dash import no_update
-    from xrf_mosaic.ui import app as ui_app
     app = build_app()
     k = next(k for k, v in app.callback_map.items()
              if getattr(v["callback"], "__wrapped__", v["callback"]).__name__

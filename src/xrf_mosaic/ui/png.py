@@ -24,11 +24,11 @@ def write_png(arr: np.ndarray) -> bytes:
     if a.dtype != np.uint8:
         raise ValueError(f"write_png expects uint8, got {a.dtype}")
     if a.ndim == 2:
-        color_type, channels = 0, 1
+        color_type = 0
     elif a.ndim == 3 and a.shape[2] == 3:
-        color_type, channels = 2, 3
+        color_type = 2
     elif a.ndim == 3 and a.shape[2] == 4:
-        color_type, channels = 6, 4
+        color_type = 6
     else:
         raise ValueError(f"write_png supports HxW, HxWx3 or HxWx4, got {a.shape}")
     h, w = a.shape[:2]

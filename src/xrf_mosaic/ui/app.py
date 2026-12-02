@@ -6,7 +6,7 @@ PNG routes. The client holds only the session token (a non-secret
 identifier) and small rendering values; credentials never leave the server
 (T20: asserted by tests against callback outputs).
 
-Canvas (AGENTS.md: verify UI behavior in a real browser): vanilla JS in an
+Canvas (docs/AGENTS.md: verify UI behavior in a real browser): vanilla JS in an
 inline script is the only client code. Drags and keyboard nudges move the
 DOM immediately and commit integer-pixel transforms to the server on
 release through a hidden ``dcc.Input`` queue — no per-move server traffic,
@@ -282,11 +282,11 @@ def _tile_row(i: int, info: dict, cube,
                                      "color": _INPUT_TEXT}),
                     # Searchable line picker (built-in menu search: type "Pb"
                     # inside the dropdown -> pick a line -> its keV fills the
-                    # input right of it). The separate "cerca elemento" text
+                    # input right of it). The separate "search element" text
                     # field was redundant and removed (request 2026-12-01).
                     dcc.Dropdown(id={"type": "ref-line-dl", "index": i},
                                  options=_LINE_OPTIONS,
-                                 placeholder="cerca linea (es. Pb)",
+                                 placeholder="search line (e.g. Pb)",
                                  style={"display": "inline-block", "width": "190px",
                                         "marginLeft": "4px"}),
                     dcc.Input(id={"type": "ref-e-in", "index": i}, type="text",
@@ -548,7 +548,7 @@ def build_app() -> Dash:
             html.Div(id="align-note", style={"color": "#fc6"}),
         html.Div([
             html.Div([
-                html.Label("tile (ctrl/shift+click sul canvas per multi-select): "),
+                html.Label("tile (ctrl/shift+click on canvas to multi-select): "),
                 dcc.Dropdown(id="sel-tile", options=[], value=None, multi=True,
                              style={"display": "inline-block", "width": "260px"}),
             ]),
@@ -618,8 +618,8 @@ def build_app() -> Dash:
             # searchable line picker (built-in menu search, 2026-12-01c):
             # type an element (e.g. "Pb") inside the dropdown to filter,
             # pick a line -> its keV fills the free keV field below; the keV
-            # field stays hand-editable (e.g. 11.52333). The separate "cerca
-            # elemento" text field was redundant and removed.
+            # field stays hand-editable (e.g. 11.52333). The separate "search
+            # element" text field was redundant and removed.
             dcc.Dropdown(id="line-dl", options=_LINE_OPTIONS, searchable=True,
                          placeholder="total counts (no window)",
                          style={"display": "inline-block", "width": "260px",
@@ -671,9 +671,9 @@ def build_app() -> Dash:
         # one for the metadata JSON (2026-12-01d). They arm (green) as soon
         # as the matching artifact exists, then link the /download route.
         html.Div([
-            html.A(id="dl-file", children="⬇ scarica il file generato", href="",
+            html.A(id="dl-file", children="⬇ download generated file", href="",
                    style=_DL_BTN_OFF),
-            html.A(id="dl-meta", children="⬇ scarica i metadati (JSON)", href="",
+            html.A(id="dl-meta", children="⬇ download metadata (JSON)", href="",
                    style=_DL_BTN_OFF),
         ], style={"marginTop": "12px"}),
             ], open=True),
@@ -737,8 +737,8 @@ def build_app() -> Dash:
                 [], None, {}, None,
                 True,
                 None, None,
-                "", "⬇ scarica il file generato", dict(_DL_BTN_OFF),
-                "", "⬇ scarica i metadati (JSON)", dict(_DL_BTN_OFF))
+                "", "⬇ download generated file", dict(_DL_BTN_OFF),
+                "", "⬇ download metadata (JSON)", dict(_DL_BTN_OFF))
 
     # ---------------------------------------------------------- stage 1: fetch
     @app.callback([Output("fetch-alert", "children"),
@@ -1087,7 +1087,7 @@ def build_app() -> Dash:
         return None if v is None else f"{v:.10g}"
 
     # ---------------- stage 3: line picker for reference points (per tile) ----
-    # (the separate "cerca elemento" field + its filter callback were removed
+    # (the separate "search element" field + its filter callback were removed
     # 2026-12-01: the dropdown's built-in menu search already filters lines)
     @app.callback(Output({"type": "ref-e-in", "index": ALL}, "value"),
                   Input({"type": "ref-line-dl", "index": ALL}, "value"))
@@ -1174,7 +1174,7 @@ def build_app() -> Dash:
                 mname, mpath = s.last_meta
                 if Path(mpath).is_file():
                     return (no_update, f"/download/{token}/{mname}",
-                            f"⬇ scarica {mname}", dict(_DL_BTN))
+                            f"⬇ download {mname}", dict(_DL_BTN))
             return (no_update,) * 4
         s = _session(token)
         stem = (name or "").strip()
@@ -1193,7 +1193,7 @@ def build_app() -> Dash:
                        + f" ({out['bytes'][0] // 1024} KiB + {out['bytes'][1] // 1024} KiB)",
                        "good"),
                 f"/download/{token}/{Path(jp).name}",
-                f"⬇ scarica {Path(jp).name}", dict(_DL_BTN))
+                f"⬇ download {Path(jp).name}", dict(_DL_BTN))
 
     @app.callback([Output("export-alert", "children"),
                    Output("dl-file", "href"),
@@ -1213,7 +1213,7 @@ def build_app() -> Dash:
                 fname, fpath = s.last_output
                 if Path(fpath).is_file():
                     return (no_update, f"/download/{token}/{fname}",
-                            f"⬇ scarica {fname}", dict(_DL_BTN))
+                            f"⬇ download {fname}", dict(_DL_BTN))
             return (no_update,) * 4
         s = _session(token)
         try:
@@ -1240,7 +1240,7 @@ def build_app() -> Dash:
         fname = Path(p).name
         # persistent bottom button arms (2026-12-01d); disk write unchanged
         return (_alert("\n".join(lines), "good" if ok_all else "warn"),
-                f"/download/{token}/{fname}", f"⬇ scarica {fname}", dict(_DL_BTN))
+                f"/download/{token}/{fname}", f"⬇ download {fname}", dict(_DL_BTN))
 
     # ---------------------------------------------------------- preview routes
     # (Stage-3 tile maps are plotly Graphs, not PNG routes; the /tiles route

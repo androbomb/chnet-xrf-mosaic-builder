@@ -103,7 +103,7 @@ def list_directory(url: str, *, username: str | None = None, password: str | Non
     collection itself. Raises ValueError/PermissionError with an actionable
     message on rejected URLs, auth failures, non-207 or malformed responses.
     """
-    p = _check_url(url, allow_http)
+    _check_url(url, allow_http)  # validation only; parsed result unused here
     sess = session if session is not None else _default_session()
     auth = _basic_auth(username, password)
     resp = sess.request("PROPFIND", url, data=_PROPFIND_BODY,

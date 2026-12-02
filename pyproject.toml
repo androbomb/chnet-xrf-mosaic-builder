@@ -1,15 +1,21 @@
 [project]
 name = "xrf-mosaic"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "MA-XRF multi-scan mosaicing with count-conserving spectral harmonization"
 readme = "README.md"
 license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Alessandro Bombini" }]
+keywords = ["xrf", "x-ray-fluorescence", "maxrf", "mosaic", "ome-tiff", "spectroscopy", "dash"]
 requires-python = ">=3.12,<3.14"
 classifiers = [
-  "Development Status :: 2 - Pre-Alpha",
+  "Development Status :: 3 - Alpha",
   "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering",
 ]
 dependencies = [
   "numpy>=1.26",
@@ -22,8 +28,21 @@ dependencies = [
 [project.optional-dependencies]
 webdav = ["requests>=2.32"]
 
+[project.scripts]
+xrf-mosaic = "xrf_mosaic.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/androbomb/chnet-xrf-mosaic-builder"
+Repository = "https://github.com/androbomb/chnet-xrf-mosaic-builder"
+Issues = "https://github.com/androbomb/chnet-xrf-mosaic-builder/issues"
+
 [dependency-groups]
-dev = ["pytest>=8", "ipykernel>=6"]
+dev = [
+  "pytest>=8",
+  "ipykernel>=6",
+  # WebDAV client is the optional `webdav` extra; tests exercise it with mocked HTTP
+  "requests>=2.32",
+]
 
 [build-system]
 requires = ["hatchling"]

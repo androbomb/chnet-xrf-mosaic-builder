@@ -16,4 +16,3 @@ dist/
 
 # tooling
 .pytest_cache/
-uv.lock
