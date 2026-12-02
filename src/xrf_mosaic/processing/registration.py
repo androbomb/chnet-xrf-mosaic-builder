@@ -294,8 +294,9 @@ def _axis(profile: np.ndarray | None, ridge_tol: float, identifiable_ridge: int)
     peak = int(np.nanargmax(profile))
     peak_val = float(profile[peak])
     width = int(np.count_nonzero(np.isfinite(profile) & (profile >= peak_val - ridge_tol)))
+    # profile is indexed [-R..R] (size 2R+1): shift value = index - R
     return {"identifiable": width <= identifiable_ridge,
-            "ridge_width": width, "peak_shift": int(peak - (profile.size - 1)) // 2}
+            "ridge_width": width, "peak_shift": int(peak - (profile.size - 1) // 2)}
 
 
 # ---------------------------------------------------------------------------

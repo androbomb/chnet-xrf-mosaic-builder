@@ -221,6 +221,24 @@ def test_x_ridge_flagged_y_identified():
     assert r.best["shift_xy"][1] == gt[1]       # y resolved; x is inside the ridge
 
 
+def test_axis_peak_shift_matches_best():
+    # regression: peak_shift must be the shift value (index - R), not a
+    # half-centred index (old formula returned e.g. -23 for a true peak of -14)
+    ta, tb, gt = make_pair(shift=(7, -5), seed=11)
+    fa, msa = _features(ta)
+    fb, msb = _features(tb)
+    r = match_pair(fa, fb, base_xy=(0, 0), radius=16, keys=KEYS3,
+                   mask_a=msa, mask_b=msb)
+    assert r.best is not None
+    assert r.axes["x"]["peak_shift"] == gt[0]
+    assert r.axes["y"]["peak_shift"] == gt[1]
+    # non-zero base: peak_shift is the correction relative to the base
+    r2 = match_pair(fa, fb, base_xy=(3, -2), radius=16, keys=KEYS3,
+                    mask_a=msa, mask_b=msb)
+    assert r2.axes["x"]["peak_shift"] == gt[0] - 3
+    assert r2.axes["y"]["peak_shift"] == gt[1] + 2
+
+
 def test_low_overlap_rejected():
     ta, tb, gt = make_pair(shift=(60, 0), shape=(60, 80))
     fa, msa = _features(ta)
