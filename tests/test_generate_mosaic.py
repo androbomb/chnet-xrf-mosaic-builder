@@ -198,6 +198,23 @@ def test_transform_partial_patch_is_atomic(tmp_path):
     assert s.transforms[0] == before, "partial mutation leaked"
 
 
+def test_transform_opacity_accepts_floats(tmp_path):
+    # 2026-12-03: opacity is a float field [0,1] — the integer-pixel check
+    # must not apply to it (the 0.05-step slider sent 0.8 and was rejected
+    # with "must be an integer").
+    s = setup_session(tmp_path)
+    out = logic.set_transform(s, 0, {"opacity": 0.8})
+    assert out["status"] == "ok", out
+    assert s.transforms[0]["opacity"] == 0.8
+    assert logic.set_transform(s, 0, {"opacity": 0.0})["status"] == "ok"
+    assert logic.set_transform(s, 0, {"opacity": 1.0})["status"] == "ok"
+    before = dict(s.transforms[0])
+    assert logic.set_transform(s, 0, {"opacity": 1.5})["status"] == "error"
+    assert logic.set_transform(s, 0, {"opacity": -0.1})["status"] == "error"
+    assert logic.set_transform(s, 0, {"x": 2.7})["status"] == "error"
+    assert s.transforms[0] == before
+
+
 def test_transform_flags_need_true_booleans(tmp_path):
     # Phase-I MEDIUM-03: bool('false') is True in Python — text/ints must
     # not coerce into flip flags.

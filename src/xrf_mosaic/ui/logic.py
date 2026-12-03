@@ -337,7 +337,7 @@ def set_transform(sess, i: int, patch: dict) -> dict:
         if isinstance(raw, bool) or not isinstance(raw, (int, float)) \
                 or not np.isfinite(raw):
             return _err(f"Transform field {key!r} has a bad value: {raw!r}")
-        if not float(raw).is_integer():
+        if cast is int and not float(raw).is_integer():
             return _err(f"Transform field {key!r} must be an integer pixel, "
                         f"got {raw!r}" if key in ("x", "y")
                         else f"Transform field {key!r} must be an integer, "
@@ -953,15 +953,18 @@ def undo_placing(sess) -> dict:
     return _ok(transforms={str(i): dict(t) for i, t in sess.transforms.items()})
 
 
-def inspect_overlap(sess, a: int, b: int, *, zoom: int = 1, roi=None) -> dict:
+def inspect_overlap(sess, a: int, b: int, *, zoom: int = 1, roi=None,
+                    window=None) -> dict:
     """Native-resolution view of two tiles' overlap (pure — no mutation).
 
-    Both tiles are rendered with the CURRENT display map (window or total,
-    same integration as the canvas) at native resolution. The crops are the
-    intersection of the two bounding boxes, optionally intersected with a
-    user ROI (canvas coordinates) and shrunk about its centre by ``zoom``
-    (1/2/4/8). Unacquired pixels are NaN so plotly renders them
-    transparently.
+    Both tiles are rendered with the CURRENT display map at native
+    resolution (window or total). ``window=None`` follows the canvas
+    window (sess.window); an explicit (name, e_kev, w_kev) tuple renders
+    a different element than the canvas (M3 ovl-line picker, 2026-12-03).
+    The crops are the intersection of the two bounding boxes, optionally
+    intersected with a user ROI (canvas coordinates) and shrunk about its
+    centre by ``zoom`` (1/2/4/8). Unacquired pixels are NaN so plotly
+    renders them transparently.
     """
     if not sess.align_ready:
         return _err("Alignment is not active (stage 3 -> Align maps first).")
@@ -972,8 +975,9 @@ def inspect_overlap(sess, a: int, b: int, *, zoom: int = 1, roi=None) -> dict:
     if int(zoom) not in (1, 2, 4, 8):
         return _err("Zoom must be 1x, 2x, 4x or 8x.")
     ta, tb = sess.transforms[a], sess.transforms[b]
-    ma = tile_map_for_display(sess.cubes[a], sess.cal[a], ta, sess.window)
-    mb = tile_map_for_display(sess.cubes[b], sess.cal[b], tb, sess.window)
+    win = window if window is not None else sess.window
+    ma = tile_map_for_display(sess.cubes[a], sess.cal[a], ta, win)
+    mb = tile_map_for_display(sess.cubes[b], sess.cal[b], tb, win)
     wa, ha = ma.shape[1], ma.shape[0]
     wb, hb = mb.shape[1], mb.shape[0]
     ax, ay, bx, by = ta["x"], ta["y"], tb["x"], tb["y"]
@@ -1012,10 +1016,10 @@ def inspect_overlap(sess, a: int, b: int, *, zoom: int = 1, roi=None) -> dict:
             _, mk = _orient_pair(None, sess.cubes[i].mask, t)
             crop[~mk[y0:y0 + h2, x0:x0 + w2]] = np.nan
         crops[key] = crop
-    if sess.window is None:
+    if win is None:
         win_desc = "total counts"
     else:
-        name, e, wkev = sess.window
+        name, e, wkev = win
         win_desc = f"window {name} ({e:.3g} keV ±{wkev / 2:.3g})"
     return _ok(a=a, b=b, a_name=sess.cube_names[a], b_name=sess.cube_names[b],
                map_a=crops["a"], map_b=crops["b"],

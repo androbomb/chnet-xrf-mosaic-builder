@@ -968,6 +968,76 @@ def test_m3_inspect_overlap_native(tmp_path):
     s.window = None
 
 
+def test_m3_inspect_overlap_window_override(tmp_path):
+    # 2026-12-03: ovl-line picker — an explicit window decouples the
+    # overlap view from the canvas window.
+    s = _m3_session(tmp_path, rx=7, ry=-5)
+    logic.set_transform(s, 1, {"x": 7, "y": -5})
+    s.window = ("canvas-line", 0.50, 0.05)
+    out = logic.inspect_overlap(s, 0, 1, window=("ovl-line", 0.30, 0.05))
+    assert out["status"] == "ok", out
+    assert "ovl-line" in out["summary"]
+    assert "canvas-line" not in out["summary"]
+    # no explicit window -> follows the canvas
+    out2 = logic.inspect_overlap(s, 0, 1)
+    assert "canvas-line" in out2["summary"]
+
+
+def test_m3_ovl_zoom_sync_and_line(tmp_path):
+    # 2026-12-03: synchronized box zoom (either heatmap drives both) and
+    # the ovl-line callback wiring.
+    from dash import no_update
+    from xrf_mosaic.ui import app as ui_app
+    s = _m3_session(tmp_path)
+    ui_app.store._sessions[s.id] = s
+    app = build_app()
+    try:
+        def raw(name):
+            k = next(k for k, v in app.callback_map.items()
+                     if getattr(v["callback"], "__wrapped__",
+                                v["callback"]).__name__ == name)
+            return _raw_callback(app, k)
+
+        logic.set_transform(s, 1, {"x": 7, "y": -5})
+        fig, alert = raw("_inspect_overlap")(1, s.id, 0, 1, 1,
+                                             None, None, None, None, None)
+        assert fig is not None and "overlap" in str(alert.children)
+
+        sync = raw("_ovl_zoom_sync")
+        base = fig.to_plotly_json()
+        # box zoom on the top heatmap -> both x/y axes follow
+        relayout = {"xaxis.range[0]": 10.0, "xaxis.range[1]": 30.0,
+                    "yaxis.range[0]": 5.0, "yaxis.range[1]": 20.0,
+                    "xaxis.autorange": False, "yaxis.autorange": False}
+        fig2 = sync(relayout, base)
+        assert fig2.layout.xaxis.range == (10.0, 30.0)
+        assert fig2.layout.xaxis2.range == (10.0, 30.0)
+        assert fig2.layout.yaxis.range == (5.0, 20.0)
+        assert fig2.layout.yaxis2.range == (5.0, 20.0)
+        # box zoom on the bottom heatmap -> same propagation
+        relayout2 = {"xaxis2.range[0]": 1.0, "xaxis2.range[1]": 2.0,
+                     "yaxis2.range[0]": 3.0, "yaxis2.range[1]": 4.0}
+        fig3 = sync(relayout2, base)
+        assert fig3.layout.xaxis.range == (1.0, 2.0)
+        assert fig3.layout.xaxis2.range == (1.0, 2.0)
+        assert fig3.layout.yaxis.range == (3.0, 4.0)
+        assert fig3.layout.yaxis2.range == (3.0, 4.0)
+        # unrelated or empty relayouts -> no_update
+        assert sync(None, base) is no_update
+        assert sync({"hoverlabel.font.size": 12}, base) is no_update
+
+        # ovl-line: explicit element overrides the canvas window
+        s.window = ("canvas-line", 0.50, 0.05)
+        line = ui_app._LINE_OPTIONS[0]["value"]
+        fig4, alert4 = raw("_inspect_overlap")(1, s.id, 0, 1, 1,
+                                               None, None, None, None, line)
+        assert fig4 is not None
+        assert line in str(alert4.children)
+        assert "canvas-line" not in str(alert4.children)
+    finally:
+        ui_app.store._sessions.pop(s.id, None)
+
+
 def test_m3_callbacks_end_to_end(tmp_path):
     from xrf_mosaic.ui import app as ui_app
     s = _m3_session(tmp_path)
@@ -998,7 +1068,7 @@ def test_m3_callbacks_end_to_end(tmp_path):
 
         logic.set_transform(s, 1, {"x": 7, "y": -5})
         fig, alert4 = raw("_inspect_overlap")(1, s.id, 0, 1, 1,
-                                              None, None, None, None)
+                                              None, None, None, None, None)
         assert fig is not None and len(fig.data) == 2
         assert "overlap" in str(alert4.children)
     finally:
@@ -1009,6 +1079,7 @@ def test_m3_layout_ids_present():
     ids = _layout_ids()
     for cid in ("opt-scope", "opt-anchor", "opt-radius", "opt-btn",
                 "opt-apply", "undo-btn", "opt-status", "ovl-a", "ovl-b",
-                "ovl-zoom", "ovl-btn", "ovl-x", "ovl-y", "ovl-w", "ovl-h",
+                "ovl-zoom", "ovl-line", "ovl-btn", "ovl-x", "ovl-y",
+                "ovl-w", "ovl-h",
                 "ovl-graph", "ovl-status"):
         assert cid in ids, f"missing M3 control {cid}"

@@ -187,16 +187,17 @@ def _overlap_figure(map_a, map_b, a_name: str, b_name: str, roi: list,
     h, w = np.asarray(map_a).shape
     fig = go.Figure([
         go.Heatmap(z=np.asarray(map_a, dtype=float), x=[0, w], y=[0, h],
-                   # heatmap colorbar sides: right/top/bottom only (no "left")
+                   # heatmap colorbar sides: right/top/bottom only (no "left");
+                   # len/y keep each bar within its own grid row (2026-12-03)
                    colorbar={"title": {"text": a_name, "side": "top"},
-                             "thickness": 10},
+                             "thickness": 10, "len": 0.44, "y": 0.54},
                    hovertemplate=("x:%{x} · y:%{y}<br>"
                                   "counts: %{z:.1f}<extra></extra>"),
                    name=a_name),
         go.Heatmap(z=np.asarray(map_b, dtype=float), x=[0, w], y=[0, h],
                    xaxis="x2", yaxis="y2",
                    colorbar={"title": {"text": b_name, "side": "right"},
-                             "thickness": 10},
+                             "thickness": 10, "len": 0.44, "y": 0.02},
                    hovertemplate=("x:%{x} · y:%{y}<br>"
                                   "counts: %{z:.1f}<extra></extra>"),
                    name=b_name),
@@ -740,6 +741,10 @@ def build_app() -> Dash:
                              options=[{"label": f"{z}x", "value": z}
                                       for z in (1, 2, 4, 8)],
                              style={"display": "inline-block", "width": "70px"}),
+                html.Label("  element ", style=_LBL),
+                dcc.Dropdown(id="ovl-line", options=_LINE_OPTIONS,
+                             searchable=True, placeholder="same as canvas",
+                             style={"display": "inline-block", "width": "200px"}),
                 html.Button("Inspect overlap", id="ovl-btn", n_clicks=0,
                             style={"marginLeft": "10px"}),
             ], style={"marginTop": "10px", "alignItems": "center"}),
@@ -1300,8 +1305,9 @@ def build_app() -> Dash:
                    State("token", "data"), State("ovl-a", "value"),
                    State("ovl-b", "value"), State("ovl-zoom", "value"),
                    State("ovl-x", "value"), State("ovl-y", "value"),
-                   State("ovl-w", "value"), State("ovl-h", "value")])
-    def _inspect_overlap(n, token, a, b, zoom, x, y, w, h):
+                   State("ovl-w", "value"), State("ovl-h", "value"),
+                   State("ovl-line", "value")])
+    def _inspect_overlap(n, token, a, b, zoom, x, y, w, h, line):
         if not n:
             return no_update, no_update
         s = _session(token)
@@ -1312,18 +1318,58 @@ def build_app() -> Dash:
                     "The ROI must be either fully empty or four values "
                     "(x, y, w, h).", "bad")
             roi = [x, y, w, h]
-        out = logic.inspect_overlap(s, a, b, zoom=zoom or 1, roi=roi)
+        win = None
+        if line:
+            kev = _LINE_VALUES.get(line)
+            if kev is None:
+                return no_update, _alert(f"Unknown line: {line}.", "bad")
+            win = (line, kev, 0.02)
+        out = logic.inspect_overlap(s, a, b, zoom=zoom or 1, roi=roi,
+                                    window=win)
         if out["status"] == "error":
             return no_update, _alert(out["error"], "bad")
-        if s.window is None:
+        eff = win if win is not None else s.window
+        if eff is None:
             win_desc = "total counts"
         else:
-            name, e, wkev = s.window
+            name, e, wkev = eff
             win_desc = f"window {name} ({e:.3g} keV ±{wkev / 2:.3g})"
         return (_overlap_figure(out["map_a"], out["map_b"], out["a_name"],
                                 out["b_name"], out["roi"], out["full_overlap"],
                                 out["zoom"], win_desc),
                 _alert(out["summary"], "good"))
+
+    # M3: synchronized box zoom — box-zooming either heatmap zooms both to
+    # the same region (both crops share the same canvas coordinate system).
+    @app.callback(Output("ovl-graph", "figure"),
+                  Input("ovl-graph", "relayoutData"),
+                  State("ovl-graph", "figure"))
+    def _ovl_zoom_sync(relayout, figure):
+        if not relayout or figure is None:
+            return no_update
+        xr = yr = None
+        for ax in ("xaxis", "xaxis2"):
+            if f"{ax}.range[0]" in relayout and f"{ax}.range[1]" in relayout:
+                xr = [relayout[f"{ax}.range[0]"], relayout[f"{ax}.range[1]"]]
+                break
+        for ax in ("yaxis", "yaxis2"):
+            if f"{ax}.range[0]" in relayout and f"{ax}.range[1]" in relayout:
+                yr = [relayout[f"{ax}.range[0]"], relayout[f"{ax}.range[1]"]]
+                break
+        if xr is None and yr is None:
+            return no_update
+        fig = go.Figure(figure)
+        if any(relayout.get(k) is True for k in
+               ("xaxis.autorange", "xaxis2.autorange",
+                "yaxis.autorange", "yaxis2.autorange")):
+            for ax in ("xaxis", "xaxis2", "yaxis", "yaxis2"):
+                fig.update_layout(**{ax: {"autorange": True}})
+        else:
+            if xr is not None:
+                fig.update_layout(xaxis={"range": xr}, xaxis2={"range": xr})
+            if yr is not None:
+                fig.update_layout(yaxis={"range": yr}, yaxis2={"range": yr})
+        return fig
 
     # ---------------- stage 4: line picker (dropdown search -> keV) -----------
     @app.callback(Output("win-center", "value"), Input("line-dl", "value"))
