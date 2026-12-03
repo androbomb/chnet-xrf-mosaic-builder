@@ -5,8 +5,8 @@ type: software
 description: "MA-XRF multi-scan mosaic builder (Dash web app): load XRF tiles from local directories or WebDAV, energy calibration, drag-and-drop alignment, count-conserving spectral merge, export to NPZ/HDF5/OME-TIFF/FITS."
 authors:
   - name: "Alessandro Bombini"
-version: 0.1.0
-date-released: 2026-12-02
+version: 0.1.1
+date-released: 2026-12-03
 license: MIT
 repository-code: "https://github.com/androbomb/chnet-xrf-mosaic-builder"
 url: "https://github.com/androbomb/chnet-xrf-mosaic-builder"
