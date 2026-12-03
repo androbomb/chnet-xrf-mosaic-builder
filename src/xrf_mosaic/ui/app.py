@@ -185,26 +185,42 @@ def _overlap_figure(map_a, map_b, a_name: str, b_name: str, roi: list,
     (transparent) cells.
     """
     h, w = np.asarray(map_a).shape
+    a = np.asarray(map_a, dtype=float)
+    b = np.asarray(map_b, dtype=float)
+    diff = a - b
+    # symmetric color scale centred on zero; m guards all-NaN/zero diffs
+    m = float(np.nanmax(np.abs(diff))) if diff.size else 1.0
+    if not np.isfinite(m) or m == 0.0:
+        m = 1.0
+    # explicit row domains so the colorbars (len/y fractions of the plot
+    # area) land exactly on their own row (2026-12-03)
     fig = go.Figure([
-        go.Heatmap(z=np.asarray(map_a, dtype=float), x=[0, w], y=[0, h],
-                   # heatmap colorbar sides: right/top/bottom only (no "left");
-                   # len/y keep each bar within its own grid row (2026-12-03)
-                   colorbar={"title": {"text": a_name, "side": "top"},
-                             "thickness": 10, "len": 0.44, "y": 0.54},
+        go.Heatmap(z=a, x=[0, w], y=[0, h],
+                   colorbar={"thickness": 10, "len": 0.34, "y": 0.845,
+                                "ticks": "", "showticklabels": False},
                    hovertemplate=("x:%{x} · y:%{y}<br>"
                                   "counts: %{z:.1f}<extra></extra>"),
                    name=a_name),
-        go.Heatmap(z=np.asarray(map_b, dtype=float), x=[0, w], y=[0, h],
-                   xaxis="x2", yaxis="y2",
-                   colorbar={"title": {"text": b_name, "side": "right"},
-                             "thickness": 10, "len": 0.44, "y": 0.02},
+        go.Heatmap(z=b, x=[0, w], y=[0, h], xaxis="x2", yaxis="y2",
+                   colorbar={"thickness": 10, "len": 0.34, "y": 0.5,
+                                "ticks": "", "showticklabels": False},
                    hovertemplate=("x:%{x} · y:%{y}<br>"
                                   "counts: %{z:.1f}<extra></extra>"),
                    name=b_name),
+        go.Heatmap(z=diff, x=[0, w], y=[0, h], xaxis="x3", yaxis="y3",
+                   colorscale="RdBu_r", zmin=-m, zmax=m,
+                   colorbar={"thickness": 10, "len": 0.34, "y": 0.155,
+                                "ticks": "", "showticklabels": False},
+                   hovertemplate=("x:%{x} · y:%{y}<br>"
+                                  "A-B: %{z:.1f}<extra></extra>"),
+                   name="diff"),
     ])
     x0, y0, fw, fh = full_overlap
     fig.update_layout(
-        grid={"rows": 2, "columns": 1},
+        grid={"rows": 3, "columns": 1},
+        yaxis={"domain": [0.69, 1.0]},
+        yaxis2={"domain": [0.345, 0.655]},
+        yaxis3={"domain": [0.0, 0.31]},
         annotations=[
             {"text": f"tile A — {a_name}", "xref": "x domain",
              "yref": "y domain", "x": 0.5, "y": 0.95, "xanchor": "center",
@@ -214,10 +230,15 @@ def _overlap_figure(map_a, map_b, a_name: str, b_name: str, roi: list,
              "yref": "y2 domain", "x": 0.5, "y": 0.95, "xanchor": "center",
              "yanchor": "top", "showarrow": False,
              "font": {"size": 12, "color": "#fc8"}},
+            {"text": "difference (A − B)", "xref": "x3 domain",
+             "yref": "y3 domain", "x": 0.5, "y": 0.95, "xanchor": "center",
+             "yanchor": "top", "showarrow": False,
+             "font": {"size": 12, "color": "#f9a8d4"}},
         ],
         title=(f"overlap {fw}×{fh} px @ canvas ({x0},{y0}) · "
                f"cropped {w}×{h} px (zoom {zoom}×) · {window_desc}"),
-        height=520,
+        height=760,
+        margin={"l": 60, "r": 60, "t": 60, "b": 50},
         paper_bgcolor="#1b1b1b", plot_bgcolor="#111",
         font={"size": 11, "color": "#ddd"},
     )
@@ -1345,30 +1366,38 @@ def build_app() -> Dash:
                   Input("ovl-graph", "relayoutData"),
                   State("ovl-graph", "figure"))
     def _ovl_zoom_sync(relayout, figure):
+        """Box-zoom (any row) -> same region on all rows; double-click ->
+        full reset on all rows.  dblclick payloads carry only
+        '<ax>.autorange: true' (no range keys), and a stale autorange
+        flag silently beats a new range, so both attrs are normalized
+        per axis on every update (2026-12-03)."""
         if not relayout or figure is None:
             return no_update
+        xax = ("xaxis", "xaxis2", "xaxis3")
+        yax = ("yaxis", "yaxis2", "yaxis3")
         xr = yr = None
-        for ax in ("xaxis", "xaxis2"):
+        for ax in xax:
             if f"{ax}.range[0]" in relayout and f"{ax}.range[1]" in relayout:
                 xr = [relayout[f"{ax}.range[0]"], relayout[f"{ax}.range[1]"]]
                 break
-        for ax in ("yaxis", "yaxis2"):
+        for ax in yax:
             if f"{ax}.range[0]" in relayout and f"{ax}.range[1]" in relayout:
                 yr = [relayout[f"{ax}.range[0]"], relayout[f"{ax}.range[1]"]]
                 break
-        if xr is None and yr is None:
+        reset = any(relayout.get(f"{a}.autorange") is True for a in xax + yax)
+        if xr is None and yr is None and not reset:
             return no_update
         fig = go.Figure(figure)
-        if any(relayout.get(k) is True for k in
-               ("xaxis.autorange", "xaxis2.autorange",
-                "yaxis.autorange", "yaxis2.autorange")):
-            for ax in ("xaxis", "xaxis2", "yaxis", "yaxis2"):
-                fig.update_layout(**{ax: {"autorange": True}})
-        else:
+        for ax in xax:
             if xr is not None:
-                fig.update_layout(xaxis={"range": xr}, xaxis2={"range": xr})
+                fig.update_layout(**{ax: {"autorange": False, "range": xr}})
+            elif reset:
+                fig.update_layout(**{ax: {"autorange": True}})
+        for ax in yax:
             if yr is not None:
-                fig.update_layout(yaxis={"range": yr}, yaxis2={"range": yr})
+                fig.update_layout(**{ax: {"autorange": False, "range": yr}})
+            elif reset:
+                fig.update_layout(**{ax: {"autorange": True}})
         return fig
 
     # ---------------- stage 4: line picker (dropdown search -> keV) -----------

@@ -1005,23 +1005,47 @@ def test_m3_ovl_zoom_sync_and_line(tmp_path):
 
         sync = raw("_ovl_zoom_sync")
         base = fig.to_plotly_json()
-        # box zoom on the top heatmap -> both x/y axes follow
+        # box zoom on the top heatmap -> all three rows follow
         relayout = {"xaxis.range[0]": 10.0, "xaxis.range[1]": 30.0,
                     "yaxis.range[0]": 5.0, "yaxis.range[1]": 20.0,
                     "xaxis.autorange": False, "yaxis.autorange": False}
         fig2 = sync(relayout, base)
-        assert fig2.layout.xaxis.range == (10.0, 30.0)
-        assert fig2.layout.xaxis2.range == (10.0, 30.0)
-        assert fig2.layout.yaxis.range == (5.0, 20.0)
-        assert fig2.layout.yaxis2.range == (5.0, 20.0)
+        for ax in ("xaxis", "xaxis2", "xaxis3"):
+            assert fig2.layout[ax].range == (10.0, 30.0)
+            assert fig2.layout[ax].autorange is False
+        for ax in ("yaxis", "yaxis2", "yaxis3"):
+            assert fig2.layout[ax].range == (5.0, 20.0)
+            assert fig2.layout[ax].autorange is False
         # box zoom on the bottom heatmap -> same propagation
         relayout2 = {"xaxis2.range[0]": 1.0, "xaxis2.range[1]": 2.0,
                      "yaxis2.range[0]": 3.0, "yaxis2.range[1]": 4.0}
         fig3 = sync(relayout2, base)
         assert fig3.layout.xaxis.range == (1.0, 2.0)
-        assert fig3.layout.xaxis2.range == (1.0, 2.0)
+        assert fig3.layout.xaxis3.range == (1.0, 2.0)
         assert fig3.layout.yaxis.range == (3.0, 4.0)
-        assert fig3.layout.yaxis2.range == (3.0, 4.0)
+        assert fig3.layout.yaxis3.range == (3.0, 4.0)
+        # double-click: plotly sends only autorange flags, no range keys
+        dbl = {"xaxis.autorange": True, "yaxis.autorange": True}
+        fig4 = sync(dbl, fig2.to_plotly_json())
+        assert fig4 is not None
+        for ax in ("xaxis", "xaxis2", "xaxis3",
+                   "yaxis", "yaxis2", "yaxis3"):
+            assert fig4.layout[ax].autorange is True
+        # re-zoom after a reset must re-sync: a stale autorange flag must
+        # be cleared, otherwise plotly ignores the new range (2026-12-03)
+        stale = {"xaxis": {"autorange": True, "range": (0.0, 100.0)},
+                 "xaxis2": {"autorange": True}, "xaxis3": {"autorange": True},
+                 "yaxis": {"autorange": True}, "yaxis2": {"autorange": True},
+                 "yaxis3": {"autorange": True}}
+        fig5 = sync({"xaxis.range[0]": 12.0, "xaxis.range[1]": 18.0,
+                     "yaxis.range[0]": 4.0, "yaxis.range[1]": 7.0},
+                    {**fig4.to_plotly_json(), "layout": stale})
+        for ax in ("xaxis", "xaxis2", "xaxis3"):
+            assert fig5.layout[ax].range == (12.0, 18.0)
+            assert fig5.layout[ax].autorange is False
+        for ax in ("yaxis", "yaxis2", "yaxis3"):
+            assert fig5.layout[ax].range == (4.0, 7.0)
+            assert fig5.layout[ax].autorange is False
         # unrelated or empty relayouts -> no_update
         assert sync(None, base) is no_update
         assert sync({"hoverlabel.font.size": 12}, base) is no_update
@@ -1069,7 +1093,7 @@ def test_m3_callbacks_end_to_end(tmp_path):
         logic.set_transform(s, 1, {"x": 7, "y": -5})
         fig, alert4 = raw("_inspect_overlap")(1, s.id, 0, 1, 1,
                                               None, None, None, None, None)
-        assert fig is not None and len(fig.data) == 2
+        assert fig is not None and len(fig.data) == 3  # A, B, difference
         assert "overlap" in str(alert4.children)
     finally:
         ui_app.store._sessions.pop(s.id, None)
